@@ -41,7 +41,6 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           node-version: '24'
-q
       - name: Frontend coverage for SonarQube Cloud
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         working-directory: Frontend
