@@ -4,6 +4,8 @@ plugins {
     id 'io.spring.dependency-management' version '1.1.7'
     // Test coverage report for SonarQube Cloud (the Sonar settings are in sonar-project.properties in the repo root)
     id 'jacoco'
+    // Mutation testing: changes the code on purpose and checks that a test fails (./gradlew pitest)
+    id 'info.solidsoft.pitest' version '1.19.0'
 }
 
 group = 'org.example'
@@ -39,11 +41,32 @@ dependencies {
     testAnnotationProcessor 'org.projectlombok:lombok'
 }
 
+// ---------- Test levels (see the testing strategy) ----------
+// Test sources are split by package:
+//   unit/         plain JUnit + Mockito, no Spring            -> ./gradlew test
+//   component/    @WebMvcTest controller slices, no database  -> ./gradlew test
+//   integration/  Testcontainers PostgreSQL, needs Docker     -> ./gradlew integrationTest
+// `test` is fast and runs on every push; `integrationTest` runs on pull requests to main.
+
 tasks.named('test') {
+    description = 'Runs the unit and component tests (no Docker needed).'
     useJUnitPlatform()
+    exclude 'org/example/housematesolution/integration/**'
     // Every test run also writes the coverage report
     finalizedBy 'jacocoTestReport'
 }
+
+tasks.register('integrationTest', Test) {
+    description = 'Runs the integration tests against PostgreSQL in Docker (Testcontainers).'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    include 'org/example/housematesolution/integration/**'
+    shouldRunAfter 'test'
+}
+
+// ---------- Coverage (JaCoCo) ----------
 
 tasks.named('jacocoTestReport') {
     dependsOn 'test'
@@ -51,4 +74,40 @@ tasks.named('jacocoTestReport') {
         xml.required = true // the format SonarQube Cloud reads
         html.required = true // for looking at coverage yourself: build/reports/jacoco/test/html/index.html
     }
+}
+
+// Service layer line coverage must be 80% or more, otherwise `./gradlew check` (and so `build`) fails.
+// Overall coverage is only reported, not enforced.
+tasks.named('jacocoTestCoverageVerification') {
+    dependsOn 'test'
+    violationRules {
+        rule {
+            element = 'PACKAGE'
+            includes = ['org.example.housematesolution.Business.services']
+            limit {
+                counter = 'LINE'
+                minimum = 0.80
+            }
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn 'jacocoTestCoverageVerification'
+}
+
+// ---------- Mutation testing (PIT) ----------
+// Run before sprint reviews and final delivery: ./gradlew pitest
+// Report: build/reports/pitest/index.html. Fails when the mutation score is below 70%.
+pitest {
+    pitestVersion = '1.30.2'
+    junit5PluginVersion = '1.2.3'
+    targetClasses = ['org.example.housematesolution.Business.services.*',
+                     'org.example.housematesolution.Business.domain.rotation.*']
+    // Only the fast unit tests, so PIT doesn't need Docker
+    targetTests = ['org.example.housematesolution.unit.*']
+    mutationThreshold = 70
+    outputFormats = ['HTML', 'XML']
+    timestampedReports = false
+    threads = 4
 }

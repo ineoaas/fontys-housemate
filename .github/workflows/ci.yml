@@ -1,15 +1,15 @@
 name: CI
 
-# Runs on every push (any branch) and on every pull request
 on:
   push:
   pull_request:
+    branches: [main]
 
 permissions:
   contents: read
 
 jobs:
-  # 1. Build and test the backend, then send the results to SonarQube Cloud
+  # 1. Backend unit + component tests, service layer coverage gate (80%), and the jar.
   backend:
     runs-on: ubuntu-latest
     steps:
@@ -24,20 +24,39 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v5 # caches Gradle downloads between runs
 
-      # Compiles, runs all tests (Testcontainers starts its own PostgreSQL) and writes the coverage report
+      # build = compile + unit/component tests + coverage report + coverage gate + jar
       - name: Build and test
         working-directory: Backend
         run: ./gradlew build --no-daemon
 
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: Backend/build/reports/jacoco/test/html
+
+      # SonarQube Cloud also checks frontend coverage, so make the lcov report here (main only)
+      - uses: actions/setup-node@v6
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          node-version: '24'
+q
+      - name: Frontend coverage for SonarQube Cloud
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        working-directory: Frontend
+        run: |
+          npm ci
+          npm run test:coverage
+
       # Only on main: the SonarQube Cloud Free plan can't analyze other branches or pull requests.
-      # All settings are in sonar-project.properties.
       - name: SonarQube Cloud analysis
-        if: github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: SonarSource/sonarqube-scan-action@v8
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
-  # 2. Lint and build the frontend
+  # 2. Frontend lint, component tests (Vitest + Testing Library + MSW) and build
   frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -52,10 +71,17 @@ jobs:
 
       - run: npm ci
       - run: npm run lint
+      - run: npm run test:coverage
       - run: npm run build
 
-  # 3. Build the Docker image, but only when the backend and frontend jobs passed.
-  #    If this job is green, everything is green.
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-coverage
+          path: Frontend/coverage
+
+  # 3. Check that the Docker image still builds
   docker:
     needs: [backend, frontend]
     runs-on: ubuntu-latest
@@ -64,3 +90,75 @@ jobs:
 
       - name: Build Docker image
         run: docker build -f Backend/Dockerfile .
+
+  # 4. Pull requests only: backend integration tests against a real PostgreSQL (Testcontainers)
+  integration:
+    if: github.event_name == 'pull_request'
+    needs: backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Integration tests
+        working-directory: Backend
+        run: ./gradlew integrationTest --no-daemon
+
+      - name: Upload test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-test-report
+          path: Backend/build/reports/tests/integrationTest
+
+  # 5. Pull requests only: Playwright end-to-end tests on the full Docker Compose stack
+  e2e:
+    if: github.event_name == 'pull_request'
+    needs: [integration, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Start the Docker Compose stack
+        working-directory: Backend
+        run: |
+          docker compose up -d --build
+          # The app takes a few seconds to start after the database is healthy
+          timeout 180 bash -c 'until curl -s -o /dev/null http://localhost:8080; do sleep 2; done'
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: Install Playwright
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      # Chromium + phone viewport. Firefox and WebKit run before final delivery (npm run test:all-browsers).
+      - name: End-to-end tests
+        working-directory: e2e
+        env:
+          BASE_URL: http://localhost:8080
+        run: npx playwright test
+
+      - name: Backend logs
+        if: failure()
+        working-directory: Backend
+        run: docker compose logs app
+
+      - name: Upload Playwright report and traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report
+            e2e/test-results

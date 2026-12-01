@@ -4,8 +4,8 @@ import org.example.housematesolution.Business.domain.rotation.ChoreRotationRule;
 import org.example.housematesolution.Business.domain.rotation.LeastCountPerChoreRule;
 import org.junit.jupiter.api.Test;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.example.housematesolution.unit.Business.domain.rotation.RotationScenarios.*;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class LeastCountPerChoreRuleTests extends ChoreRotationRuleContract {
 
@@ -17,32 +17,42 @@ class LeastCountPerChoreRuleTests extends ChoreRotationRuleContract {
     }
 
     @Test
-    void tieOnCountGoesToFewestCompletionsAcrossAllChores() {
-        ScenarioResult result = tieOnCount(rule);
-
-        assertEquals("Ben", result.picked());
-        assertEquals(0, result.maxCountGap());
+    void nextAssignee_tieOnCount_picksFewestCompletionsAcrossAllChores() {
+        assertThat(tieOnCount(rule).picked()).isEqualTo("Ben");
     }
 
     @Test
-    void newcomerStartsAtHouseMinimumAndIsNotGivenTheSameChoreInARow() {
-        ScenarioResult result = newcomerJoinsHalfway(rule);
-
-        assertEquals(8, result.newcomerTurns());
-        assertEquals(1, result.newcomerStreak());
-        assertEquals(1, result.maxCountGap());
+    void nextAssignee_tieOnCount_leavesNoCountGap() {
+        assertThat(tieOnCount(rule).maxCountGap()).isZero();
     }
 
     @Test
-    void memberWhoWasCoveredForIsNext() {
-        ScenarioResult result = coverForHousemate(rule);
-
-        assertEquals("Cem", result.picked());
-        assertEquals(1, result.maxCountGap());
+    void nextAssignee_newcomerJoinsHalfway_newcomerGetsFairShareOfEightOfThirty() {
+        assertThat(newcomerJoinsHalfway(rule).newcomerTurns()).isEqualTo(8);
     }
 
     @Test
-    void keepsCompletionGapAtMostOneOverTime() {
-        assertEquals(1, fairnessOverTime(rule).maxCountGap());
+    void nextAssignee_newcomerJoinsHalfway_newcomerNeverGetsSameChoreTwiceInARow() {
+        assertThat(newcomerJoinsHalfway(rule).newcomerStreak()).isEqualTo(1);
+    }
+
+    @Test
+    void nextAssignee_newcomerJoinsHalfway_keepsCountGapAtOne() {
+        assertThat(newcomerJoinsHalfway(rule).maxCountGap()).isEqualTo(1);
+    }
+
+    @Test
+    void nextAssignee_afterCoveringForHousemate_picksTheMemberWhoWasCoveredFor() {
+        assertThat(coverForHousemate(rule).picked()).isEqualTo("Cem");
+    }
+
+    @Test
+    void nextAssignee_afterCoveringForHousemate_keepsCountGapAtOne() {
+        assertThat(coverForHousemate(rule).maxCountGap()).isEqualTo(1);
+    }
+
+    @Test
+    void nextAssignee_thirtyCompletions_keepsCountGapAtOne() {
+        assertThat(fairnessOverTime(rule).maxCountGap()).isEqualTo(1);
     }
 }

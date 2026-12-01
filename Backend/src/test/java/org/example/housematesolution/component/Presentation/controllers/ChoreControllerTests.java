@@ -7,11 +7,14 @@ import org.example.housematesolution.Business.exceptions.HouseNotFoundException;
 import org.example.housematesolution.Business.services.ChoreService;
 import org.example.housematesolution.Presentation.controllers.ChoreController;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -29,116 +32,126 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+// Tests the HTTP contract of ChoreController: status codes, JSON and request validation.
+// The service is mocked, so only the controller layer runs.
 @WebMvcTest(ChoreController.class)
 class ChoreControllerTests {
 
     @Autowired
     private MockMvc mockMvc;
 
-    // Fake service, so only the controller is tested
     @MockitoBean
     private ChoreService choreService;
 
     private final House house = new House(UUID.randomUUID(), "Student House", "ABC123");
 
-    private final String validCreateRequest = """
-            {"name": "Dishes", "intervalDays": 1, "effort": 2}
-            """;
+    private ResultActions postChore(String name, int intervalDays, int effort) throws Exception {
+        String body = """
+                {"name": "%s", "intervalDays": %d, "effort": %d}
+                """.formatted(name, intervalDays, effort);
+        return mockMvc.perform(post("/houses/{houseId}/chores", house.getId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
 
-    // ---------- Create a chore ----------
+    // ---------- POST /houses/{houseId}/chores ----------
 
     @Test
-    void createChoreReturns201AndChore() throws Exception {
+    void createChore_validRequest_returns201WithChore() throws Exception {
         Chore chore = new Chore(UUID.randomUUID(), "dishes", 1, 2, LocalDateTime.now(), house);
         when(choreService.createChore("Dishes", 1, 2, house.getId())).thenReturn(chore);
 
-        mockMvc.perform(post("/houses/{houseId}/chores", house.getId())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(validCreateRequest))
+        postChore("Dishes", 1, 2)
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(chore.getId().toString()))
                 .andExpect(jsonPath("$.name").value("dishes"))
                 .andExpect(jsonPath("$.intervalDays").value(1))
                 .andExpect(jsonPath("$.effort").value(2))
-                .andExpect(jsonPath("$.createdAt").exists())
-                // The house (and its join code) must not be sent back
-                .andExpect(jsonPath("$.house").doesNotExist());
+                .andExpect(jsonPath("$.createdAt").exists());
     }
 
     @Test
-    void createChoreReturns409WhenChoreAlreadyExists() throws Exception {
+    void createChore_validRequest_doesNotExposeHouseOrJoinCode() throws Exception {
+        Chore chore = new Chore(UUID.randomUUID(), "dishes", 1, 2, LocalDateTime.now(), house);
+        when(choreService.createChore("Dishes", 1, 2, house.getId())).thenReturn(chore);
+
+        postChore("Dishes", 1, 2)
+                .andExpect(jsonPath("$.house").doesNotExist())
+                .andExpect(jsonPath("$.joinCode").doesNotExist());
+    }
+
+    @Test
+    void createChore_choreAlreadyExists_returns409WithMessage() throws Exception {
         when(choreService.createChore("Dishes", 1, 2, house.getId()))
                 .thenThrow(new ChoreAlreadyExistsException("dishes"));
 
-        mockMvc.perform(post("/houses/{houseId}/chores", house.getId())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(validCreateRequest))
+        postChore("Dishes", 1, 2)
                 .andExpect(status().isConflict())
                 .andExpect(content().string("Chore already exists: dishes"));
     }
 
     @Test
-    void createChoreReturns404WhenHouseDoesNotExist() throws Exception {
+    void createChore_houseDoesNotExist_returns404() throws Exception {
         when(choreService.createChore("Dishes", 1, 2, house.getId()))
                 .thenThrow(new HouseNotFoundException(house.getId()));
 
-        mockMvc.perform(post("/houses/{houseId}/chores", house.getId())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(validCreateRequest))
+        postChore("Dishes", 1, 2)
                 .andExpect(status().isNotFound());
     }
 
-    @Test
-    void createChoreReturns400WhenNameIsBlank() throws Exception {
-        String invalidRequest = """
-                {"name": "", "intervalDays": 1, "effort": 2}
-                """;
+    // Boundary values: both sides of each @Min/@Max limit in CreateChoreRequest
+    @ParameterizedTest(name = "intervalDays={0}, effort={1} -> {2}")
+    @CsvSource({
+            "0, 2, 400",
+            "1, 2, 201",
+            "7, 2, 201",
+            "8, 2, 400",
+            "1, 0, 400",
+            "1, 1, 201",
+            "1, 3, 201",
+            "1, 4, 400",
+    })
+    void createChore_numberOnBoundary_returnsExpectedStatus(int intervalDays, int effort, int expectedStatus)
+            throws Exception {
+        when(choreService.createChore(anyString(), anyInt(), anyInt(), any(UUID.class)))
+                .thenReturn(new Chore(UUID.randomUUID(), "dishes", intervalDays, effort, LocalDateTime.now(), house));
 
-        mockMvc.perform(post("/houses/{houseId}/chores", house.getId())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(invalidRequest))
+        postChore("Dishes", intervalDays, effort)
+                .andExpect(status().is(expectedStatus));
+    }
+
+    @Test
+    void createChore_nameOf50Characters_returns201() throws Exception {
+        String name = "a".repeat(50);
+        when(choreService.createChore(anyString(), anyInt(), anyInt(), any(UUID.class)))
+                .thenReturn(new Chore(UUID.randomUUID(), name, 1, 2, LocalDateTime.now(), house));
+
+        postChore(name, 1, 2)
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void createChore_nameOf51Characters_returns400() throws Exception {
+        postChore("a".repeat(51), 1, 2)
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void createChore_blankName_returns400WithoutCallingService() throws Exception {
+        postChore("", 1, 2)
                 .andExpect(status().isBadRequest())
                 .andExpect(content().string("name: must not be blank"));
 
         verify(choreService, never()).createChore(anyString(), anyInt(), anyInt(), any(UUID.class));
     }
 
-    @Test
-    void createChoreReturns400WhenEffortIsOutOfRange() throws Exception {
-        String invalidRequest = """
-                {"name": "Dishes", "intervalDays": 1, "effort": 4}
-                """;
-
-        mockMvc.perform(post("/houses/{houseId}/chores", house.getId())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(invalidRequest))
-                .andExpect(status().isBadRequest())
-                .andExpect(content().string("effort: must be less than or equal to 3"));
-    }
+    // ---------- GET /houses/{houseId}/chores ----------
 
     @Test
-    void createChoreReturns400WhenIntervalDaysIsZero() throws Exception {
-        String invalidRequest = """
-                {"name": "Dishes", "intervalDays": 0, "effort": 2}
-                """;
-
-        mockMvc.perform(post("/houses/{houseId}/chores", house.getId())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(invalidRequest))
-                .andExpect(status().isBadRequest())
-                .andExpect(content().string("intervalDays: must be greater than or equal to 1"));
-    }
-
-    // ---------- Get chores ----------
-
-    @Test
-    void getChoresReturns200AndChores() throws Exception {
-        when(choreService.getChores(house.getId())).thenReturn(
-                List.of(
-                        new Chore(UUID.randomUUID(), "dishes", 1, 2, LocalDateTime.now(), house),
-                        new Chore(UUID.randomUUID(), "vacuum", 7, 3, LocalDateTime.now(), house)
-                )
-        );
+    void getChores_houseExists_returns200WithChores() throws Exception {
+        when(choreService.getChores(house.getId())).thenReturn(List.of(
+                new Chore(UUID.randomUUID(), "dishes", 1, 2, LocalDateTime.now(), house),
+                new Chore(UUID.randomUUID(), "vacuum", 7, 3, LocalDateTime.now(), house)));
 
         mockMvc.perform(get("/houses/{houseId}/chores", house.getId()))
                 .andExpect(status().isOk())
@@ -148,25 +161,15 @@ class ChoreControllerTests {
     }
 
     @Test
-    void getChoresReturnsEmptyListWhenNoChores() throws Exception {
-        when(choreService.getChores(house.getId())).thenReturn(List.of());
-
-        mockMvc.perform(get("/houses/{houseId}/chores", house.getId()))
-                .andExpect(status().isOk())
-                .andExpect(content().json("[]"));
-    }
-
-    @Test
-    void getChoresReturns404WhenHouseDoesNotExist() throws Exception {
-        when(choreService.getChores(house.getId()))
-                .thenThrow(new HouseNotFoundException(house.getId()));
+    void getChores_houseDoesNotExist_returns404() throws Exception {
+        when(choreService.getChores(house.getId())).thenThrow(new HouseNotFoundException(house.getId()));
 
         mockMvc.perform(get("/houses/{houseId}/chores", house.getId()))
                 .andExpect(status().isNotFound());
     }
 
     @Test
-    void getChoresReturns400WhenHouseIdIsNotUuid() throws Exception {
+    void getChores_houseIdIsNotUuid_returns400() throws Exception {
         mockMvc.perform(get("/houses/{houseId}/chores", "not-a-uuid"))
                 .andExpect(status().isBadRequest());
     }

@@ -66,6 +66,9 @@ class ChoreRepositoryImplTests {
         ChoreEntity dishesEntity = choreJpaRepository.save(new ChoreEntity(null, "Dishes", 1, 1, MONDAY, houseEntity));
         ChoreEntity trashEntity = choreJpaRepository.save(new ChoreEntity(null, "Trash", 7, 2, MONDAY, houseEntity));
 
+        HouseEntity otherHouseEntity = houseJpaRepository.save(new HouseEntity(null, "Other House", "XYZ789"));
+        choreJpaRepository.save(new ChoreEntity(null, "Vacuum", 7, 3, MONDAY, otherHouseEntity));
+
         house = houseEntity.toDomain();
         alice = aliceEntity.toDomain();
         bob = bobEntity.toDomain();
@@ -80,7 +83,7 @@ class ChoreRepositoryImplTests {
     }
 
     @Test
-    void saveCompletionStoresTheCompletionAndReturnsItWithAnId() {
+    void saveCompletion_newCompletion_storesAllFieldsWithGeneratedId() {
         ChoreCompletion saved = choreRepository.saveCompletion(
                 new ChoreCompletion(null, MONDAY, dishes, house, alice, bob));
         flushAndClear();
@@ -99,7 +102,7 @@ class ChoreRepositoryImplTests {
     }
 
     @Test
-    void saveCompletionWorksWithoutAnAssignee() {
+    void saveCompletion_noAssignee_storesNullAssignee() {
         choreRepository.saveCompletion(new ChoreCompletion(null, MONDAY, dishes, house, null, alice));
         flushAndClear();
 
@@ -110,7 +113,7 @@ class ChoreRepositoryImplTests {
     }
 
     @Test
-    void findCompletionsByChoreIdReturnsOldestFirst() {
+    void findCompletionsByChoreId_savedOutOfOrder_returnsOldestFirst() {
         // Saved out of order on purpose
         choreRepository.saveCompletion(new ChoreCompletion(null, WEDNESDAY, dishes, house, alice, alice));
         choreRepository.saveCompletion(new ChoreCompletion(null, MONDAY, dishes, house, alice, alice));
@@ -125,7 +128,7 @@ class ChoreRepositoryImplTests {
     }
 
     @Test
-    void findCompletionsByChoreIdOnlyReturnsThatChoresCompletions() {
+    void findCompletionsByChoreId_otherChoreHasCompletions_returnsOnlyThatChoresCompletions() {
         choreRepository.saveCompletion(new ChoreCompletion(null, MONDAY, dishes, house, alice, alice));
         choreRepository.saveCompletion(new ChoreCompletion(null, TUESDAY, trash, house, bob, bob));
         flushAndClear();
@@ -137,8 +140,44 @@ class ChoreRepositoryImplTests {
     }
 
     @Test
-    void findCompletionsByChoreIdReturnsEmptyWhenTheChoreWasNeverDone() {
+    void findCompletionsByChoreId_choreNeverDone_returnsEmpty() {
         assertThat(choreRepository.findCompletionsByChoreId(dishes.getId())).isEmpty();
     }
 
+    // ---------- Chores ----------
+
+    @Test
+    void save_newChore_storesAllFieldsWithGeneratedId() {
+        Chore saved = choreRepository.save(new Chore(null, "mop", 3, 2, TUESDAY, house));
+        flushAndClear();
+
+        assertThat(choreRepository.findById(saved.getId())).hasValueSatisfying(chore -> {
+            assertThat(chore.getName()).isEqualTo("mop");
+            assertThat(chore.getIntervalDays()).isEqualTo(3);
+            assertThat(chore.getEffort()).isEqualTo(2);
+            assertThat(chore.getCreatedAt()).isEqualTo(TUESDAY);
+            assertThat(chore.getHouse().getId()).isEqualTo(house.getId());
+        });
+    }
+
+    // Household isolation at the query level: another house's chores must never show up
+    @Test
+    void findByHouseId_otherHouseHasChores_returnsOnlyThatHousesChores() {
+        flushAndClear();
+
+        List<Chore> chores = choreRepository.findByHouseId(house.getId());
+
+        assertThat(chores).extracting(Chore::getName).containsExactlyInAnyOrder("Dishes", "Trash");
+    }
+
+    @Test
+    void existsByHouseIdAndName_nameExistsInThatHouse_returnsTrue() {
+        assertThat(choreRepository.existsByHouseIdAndName(house.getId(), "Dishes")).isTrue();
+    }
+
+    // Chore names are unique per house, not across all houses
+    @Test
+    void existsByHouseIdAndName_nameOnlyExistsInOtherHouse_returnsFalse() {
+        assertThat(choreRepository.existsByHouseIdAndName(house.getId(), "Vacuum")).isFalse();
+    }
 }
