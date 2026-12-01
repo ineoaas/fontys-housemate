@@ -1,17 +1,12 @@
 import { test, expect } from '@playwright/test'
+import { createHouseThroughUi } from './helpers.js'
 
-test('creating a house opens the dashboard', async ({ page }) => {
-  const name = 'name 2'
-  const email = `test+${Date.now()}@example.com` // unique each run, because emails must be unique
+// Main flow 1, also the dashboard smoke test: create a house and land on the dashboard
+test('createHouse_validForm_showsDashboardWithJoinCodeAndCreatorAsHousemate', async ({ page }) => {
+  await createHouseThroughUi(page, { houseName: 'Main Street', name: 'Inci' })
 
-  await page.goto('/')
-
-  // The join form also has "Your name" and "Email" fields, so only look inside the create form
-  const createForm = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Create a house' }) })
-  await createForm.getByLabel('House name').fill('test 2')
-  await createForm.getByLabel('Your name').fill(name)
-  await createForm.getByLabel('Email').fill(email)
-  await createForm.getByRole('button', { name: 'Create house' }).click()
-
-  await expect(page.getByRole('heading', { name: `Welcome, ${name}!` })).toBeVisible()
+  await expect(page.getByText('You live in Main Street.')).toBeVisible()
+  // Join codes are 6 readable characters, see JoinCodeGenerator
+  await expect(page.getByText(/^[A-HJ-NP-Z2-9]{6}$/)).toBeVisible()
+  await expect(page.getByRole('listitem').filter({ hasText: 'Inci' })).toBeVisible()
 })
