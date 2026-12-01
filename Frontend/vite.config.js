@@ -11,4 +11,16 @@ export default defineConfig({
       '/users': 'http://localhost:8080',
     },
   },
+  // Component tests (Vitest + React Testing Library), run with `npm test`
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./src/test/setup.js'],
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{js,jsx}'],
+      exclude: ['src/main.jsx', 'src/test/**', 'src/**/*.test.{js,jsx}'],
+      // lcov is the format SonarQube Cloud reads, html is for looking at it yourself: coverage/index.html
+      reporter: ['text', 'html', 'lcov'],
+    },
+  },
 })

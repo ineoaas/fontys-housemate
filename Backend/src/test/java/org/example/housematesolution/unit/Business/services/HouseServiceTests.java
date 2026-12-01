@@ -16,8 +16,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -35,149 +35,164 @@ class HouseServiceTests {
 
     @BeforeEach
     void setUp() {
-        // Fake repositories and generator, so no database is needed
+        // Repositories and the random generator are mocked, so no database is needed and codes are predictable
         houseRepository = mock(HouseRepository.class);
         userRepository = mock(UserRepository.class);
         joinCodeGenerator = mock(JoinCodeGenerator.class);
         houseService = new HouseService(houseRepository, userRepository, joinCodeGenerator);
     }
 
-    // ---------- Create a house ----------
+    private House savedHouse() {
+        ArgumentCaptor<House> captor = ArgumentCaptor.forClass(House.class);
+        verify(houseRepository).save(captor.capture());
+        return captor.getValue();
+    }
+
+    private User savedUser() {
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userRepository).save(captor.capture());
+        return captor.getValue();
+    }
+
+    // ---------- createHouse ----------
 
     @Test
-    void createHouseSavesHouseAndCreator() {
-        when(userRepository.existsByEmail("inci@example.com")).thenReturn(false);
+    void createHouse_newEmail_savesHouseWithGeneratedJoinCode() {
         when(joinCodeGenerator.generate()).thenReturn("ABC123");
-        when(houseRepository.existsByJoinCode("ABC123")).thenReturn(false);
         when(houseRepository.save(any(House.class))).thenReturn(house);
-        // Return the same user that was passed to save()
-        when(userRepository.save(any(User.class))).thenAnswer(call -> call.getArgument(0));
 
-        User result = houseService.createHouse("Student House", "Inci", "inci@example.com");
+        houseService.createHouse("Student House", "Inci", "inci@example.com");
 
-        // The house was saved with the generated join code
-        ArgumentCaptor<House> savedHouse = ArgumentCaptor.forClass(House.class);
-        verify(houseRepository).save(savedHouse.capture());
-        assertEquals("Student House", savedHouse.getValue().getName());
-        assertEquals("ABC123", savedHouse.getValue().getJoinCode());
-
-        // The creator lives in the new house
-        assertEquals("Inci", result.getName());
-        assertEquals(house.getId(), result.getHouse().getId());
+        House saved = savedHouse();
+        assertThat(saved.getName()).isEqualTo("Student House");
+        assertThat(saved.getJoinCode()).isEqualTo("ABC123");
     }
 
     @Test
-    void createHouseThrowsWhenEmailIsAlreadyUsed() {
+    void createHouse_newEmail_savesCreatorAsMemberOfTheNewHouse() {
+        when(joinCodeGenerator.generate()).thenReturn("ABC123");
+        when(houseRepository.save(any(House.class))).thenReturn(house);
+
+        houseService.createHouse("Student House", "Inci", "inci@example.com");
+
+        User creator = savedUser();
+        assertThat(creator.getName()).isEqualTo("Inci");
+        assertThat(creator.getEmail()).isEqualTo("inci@example.com");
+        assertThat(creator.getHouse().getId()).isEqualTo(house.getId());
+    }
+
+    @Test
+    void createHouse_newEmail_returnsCreatorAsSavedByRepository() {
+        User stored = new User(UUID.randomUUID(), "Inci", "inci@example.com", house);
+        when(joinCodeGenerator.generate()).thenReturn("ABC123");
+        when(houseRepository.save(any(House.class))).thenReturn(house);
+        when(userRepository.save(any(User.class))).thenReturn(stored);
+
+        User result = houseService.createHouse("Student House", "Inci", "inci@example.com");
+
+        assertThat(result).isSameAs(stored);
+    }
+
+    @Test
+    void createHouse_emailAlreadyUsed_throwsAndSavesNothing() {
         when(userRepository.existsByEmail("inci@example.com")).thenReturn(true);
 
-        assertThrows(EmailAlreadyUsedException.class,
-                () -> houseService.createHouse("Student House", "Inci", "inci@example.com"));
+        assertThatThrownBy(() -> houseService.createHouse("Student House", "Inci", "inci@example.com"))
+                .isInstanceOf(EmailAlreadyUsedException.class);
 
         verify(houseRepository, never()).save(any(House.class));
         verify(userRepository, never()).save(any(User.class));
     }
 
     @Test
-    void createHouseGeneratesNewCodeWhenCodeIsTaken() {
-        when(userRepository.existsByEmail("inci@example.com")).thenReturn(false);
+    void createHouse_generatedCodeIsTaken_savesHouseWithNextFreeCode() {
         // First code is already used by another house, second one is free
         when(joinCodeGenerator.generate()).thenReturn("TAKEN1", "FREE22");
         when(houseRepository.existsByJoinCode("TAKEN1")).thenReturn(true);
-        when(houseRepository.existsByJoinCode("FREE22")).thenReturn(false);
         when(houseRepository.save(any(House.class))).thenReturn(house);
-        when(userRepository.save(any(User.class))).thenAnswer(call -> call.getArgument(0));
 
         houseService.createHouse("Student House", "Inci", "inci@example.com");
 
-        ArgumentCaptor<House> savedHouse = ArgumentCaptor.forClass(House.class);
-        verify(houseRepository).save(savedHouse.capture());
-        assertEquals("FREE22", savedHouse.getValue().getJoinCode());
+        assertThat(savedHouse().getJoinCode()).isEqualTo("FREE22");
     }
 
-    // ---------- Join a house ----------
+    // ---------- joinHouse ----------
 
     @Test
-    void joinHouseSavesUserWhenJoinCodeIsValid() {
-        UUID userId = UUID.randomUUID();
-        User savedUser = new User(userId, "Inci", "inci@example.com", house);
-
+    void joinHouse_validJoinCode_savesUserInThatHouse() {
         when(houseRepository.findByJoinCode("ABC123")).thenReturn(Optional.of(house));
-        when(userRepository.existsByEmail("inci@example.com")).thenReturn(false);
-        when(userRepository.save(any(User.class))).thenReturn(savedUser);
 
-        User result = houseService.joinHouse("ABC123", "Inci", "inci@example.com");
+        houseService.joinHouse("ABC123", "Justin", "justin@example.com");
 
-        assertEquals(userId, result.getId());
-        assertEquals("Inci", result.getName());
-        assertEquals(house.getId(), result.getHouse().getId());
+        User joined = savedUser();
+        assertThat(joined.getName()).isEqualTo("Justin");
+        assertThat(joined.getEmail()).isEqualTo("justin@example.com");
+        assertThat(joined.getHouse().getId()).isEqualTo(house.getId());
     }
 
     @Test
-    void joinHouseIgnoresCaseAndSpacesInJoinCode() {
+    void joinHouse_validJoinCode_returnsUserAsSavedByRepository() {
+        User stored = new User(UUID.randomUUID(), "Justin", "justin@example.com", house);
         when(houseRepository.findByJoinCode("ABC123")).thenReturn(Optional.of(house));
-        when(userRepository.existsByEmail("inci@example.com")).thenReturn(false);
-        when(userRepository.save(any(User.class))).thenAnswer(call -> call.getArgument(0));
+        when(userRepository.save(any(User.class))).thenReturn(stored);
 
-        User result = houseService.joinHouse("  abc123 ", "Inci", "inci@example.com");
+        User result = houseService.joinHouse("ABC123", "Justin", "justin@example.com");
 
-        assertEquals(house.getId(), result.getHouse().getId());
+        assertThat(result).isSameAs(stored);
     }
 
     @Test
-    void joinHouseThrowsWhenJoinCodeIsWrong() {
+    void joinHouse_joinCodeWithSpacesAndLowercase_findsHouseByCleanedCode() {
+        when(houseRepository.findByJoinCode("ABC123")).thenReturn(Optional.of(house));
+
+        houseService.joinHouse("  abc123 ", "Justin", "justin@example.com");
+
+        assertThat(savedUser().getHouse().getId()).isEqualTo(house.getId());
+    }
+
+    @Test
+    void joinHouse_unknownJoinCode_throwsAndSavesNothing() {
         when(houseRepository.findByJoinCode("WRONG")).thenReturn(Optional.empty());
 
-        assertThrows(HouseNotFoundException.class,
-                () -> houseService.joinHouse("WRONG", "Inci", "inci@example.com"));
+        assertThatThrownBy(() -> houseService.joinHouse("WRONG", "Justin", "justin@example.com"))
+                .isInstanceOf(HouseNotFoundException.class);
 
         verify(userRepository, never()).save(any(User.class));
     }
 
     @Test
-    void joinHouseThrowsWhenEmailIsAlreadyUsed() {
+    void joinHouse_emailAlreadyUsed_throwsAndSavesNothing() {
         when(houseRepository.findByJoinCode("ABC123")).thenReturn(Optional.of(house));
-        when(userRepository.existsByEmail("inci@example.com")).thenReturn(true);
+        when(userRepository.existsByEmail("justin@example.com")).thenReturn(true);
 
-        assertThrows(EmailAlreadyUsedException.class,
-                () -> houseService.joinHouse("ABC123", "Inci", "inci@example.com"));
+        assertThatThrownBy(() -> houseService.joinHouse("ABC123", "Justin", "justin@example.com"))
+                .isInstanceOf(EmailAlreadyUsedException.class);
 
         verify(userRepository, never()).save(any(User.class));
     }
 
-    // Get housemates
+    // ---------- getHousemates ----------
+
     @Test
-    void getHousematesReturnsUsersOfHouse() {
-        when(houseRepository.existsById(house.getId())). thenReturn(true);
-        when(userRepository.findByHouseId(house.getId())).thenReturn(
-                List.of(
-                        new User(UUID.randomUUID(), "Inci", "inci@example.com", house),
-                        new User(UUID.randomUUID(), "Justin", "justin@example.com", house)
-                )
-        );
+    void getHousemates_houseExists_returnsMembersOfThatHouse() {
+        List<User> members = List.of(
+                new User(UUID.randomUUID(), "Inci", "inci@example.com", house),
+                new User(UUID.randomUUID(), "Justin", "justin@example.com", house));
+        when(houseRepository.existsById(house.getId())).thenReturn(true);
+        when(userRepository.findByHouseId(house.getId())).thenReturn(members);
 
         List<User> result = houseService.getHousemates(house.getId());
 
-        assertEquals(2, result.size());
-        assertEquals("Inci", result.get(0).getName());
-        assertEquals("Justin", result.get(1).getName());
+        assertThat(result).isEqualTo(members);
     }
 
     @Test
-    void getHousematesReturnsEmptyListWhenNoUsers() {
-        when(houseRepository.existsById(house.getId())). thenReturn(true);
-        when(userRepository.findByHouseId(house.getId())).thenReturn(List.of());
+    void getHousemates_houseDoesNotExist_throwsWithoutQueryingUsers() {
+        when(houseRepository.existsById(house.getId())).thenReturn(false);
 
-        List<User> result = houseService.getHousemates(house.getId());
+        assertThatThrownBy(() -> houseService.getHousemates(house.getId()))
+                .isInstanceOf(HouseNotFoundException.class);
 
-        assertEquals(0, result.size());
-    }
-    
-    @Test
-    void GetHousematesThrowsWhenHouseDoesNotExist() {
-        when(!houseRepository.existsById(house.getId())).thenReturn(false);
-        assertThrows(HouseNotFoundException.class,
-                () -> houseService.getHousemates(house.getId()));
-        
         verify(userRepository, never()).findByHouseId(any(UUID.class));
     }
 }

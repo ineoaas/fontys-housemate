@@ -1,0 +1,16 @@
+import { test, expect } from '@playwright/test'
+import { createHouseThroughUi } from './helpers.js'
+
+// Main flow 3 (the MVP): add a recurring chore and see it in the house's chore list
+test('createChore_validForm_showsChoreInList', async ({ page }) => {
+  await createHouseThroughUi(page, { houseName: 'Main Street', name: 'Inci' })
+  await page.getByRole('button', { name: 'Chores' }).click()
+
+  await page.getByLabel('Chore name').fill('Dishes')
+  await page.getByLabel('Repeat every (days)').fill('1')
+  await page.getByLabel('Effort (1-3)').fill('2')
+  await page.getByRole('button', { name: 'Create chore' }).click()
+
+  // The backend stores chore names in lowercase
+  await expect(page.getByRole('listitem').filter({ hasText: 'dishes (every 1 days)' })).toBeVisible()
+})

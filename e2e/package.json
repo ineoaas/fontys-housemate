@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "playwright test",
+    "test:all-browsers": "ALL_BROWSERS=1 playwright test",
     "test:ui": "playwright test --ui",
     "report": "playwright show-report"
   },

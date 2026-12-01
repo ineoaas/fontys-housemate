@@ -11,10 +11,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.example.housematesolution.unit.Business.domain.rotation.RotationScenarios.*;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 // Every variant's test class extends this, so all variants must pass these tests
 abstract class ChoreRotationRuleContract {
@@ -30,17 +29,17 @@ abstract class ChoreRotationRuleContract {
     }
 
     @Test
-    void sameInputGivesSameOutput() {
+    void nextAssignee_sameInputTwice_returnsSameMember() {
         List<ChoreCompletion> log = sampleLog();
 
         User first = rule().nextAssignee(FOUNDERS, DISHES, log);
         User second = rule().nextAssignee(FOUNDERS, DISHES, log);
 
-        assertEquals(first.getId(), second.getId());
+        assertThat(second.getId()).isEqualTo(first.getId());
     }
 
     @Test
-    void orderOfInputListsDoesNotMatter() {
+    void nextAssignee_inputListsShuffled_returnsSameMember() {
         List<ChoreCompletion> log = sampleLog();
         List<User> shuffledMembers = new ArrayList<>(FOUNDERS);
         List<ChoreCompletion> shuffledLog = new ArrayList<>(log);
@@ -50,30 +49,29 @@ abstract class ChoreRotationRuleContract {
         User ordered = rule().nextAssignee(FOUNDERS, DISHES, log);
         User shuffled = rule().nextAssignee(shuffledMembers, DISHES, shuffledLog);
 
-        assertEquals(ordered.getId(), shuffled.getId());
+        assertThat(shuffled.getId()).isEqualTo(ordered.getId());
     }
 
     @Test
-    void alwaysReturnsAMemberOfTheHouse() {
+    void nextAssignee_anyChore_returnsAMemberOfTheHouse() {
         List<ChoreCompletion> log = sampleLog();
 
         for (Chore chore : CHORES) {
             User picked = rule().nextAssignee(FOUNDERS, chore, log);
 
-            assertTrue(FOUNDERS.stream().anyMatch(member -> member.getId().equals(picked.getId())));
+            assertThat(FOUNDERS).extracting(User::getId).contains(picked.getId());
         }
     }
 
     @Test
-    void throwsForAHouseWithoutMembers() {
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
-                () -> rule().nextAssignee(List.of(), DISHES, List.of()));
-
-        assertEquals("A house needs at least one member to assign a chore", error.getMessage());
+    void nextAssignee_houseWithoutMembers_throws() {
+        assertThatThrownBy(() -> rule().nextAssignee(List.of(), DISHES, List.of()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("A house needs at least one member to assign a chore");
     }
 
     @Test
-    void choreNeverDoneGoesToFirstMemberInJoinOrder() {
-        assertEquals("Anna", coldStart(rule()).picked());
+    void nextAssignee_choreNeverDone_returnsFirstMemberInJoinOrder() {
+        assertThat(coldStart(rule()).picked()).isEqualTo("Anna");
     }
 }

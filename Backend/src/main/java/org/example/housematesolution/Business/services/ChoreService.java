@@ -10,6 +10,7 @@ import org.example.housematesolution.Business.repositories.HouseRepository;
 import org.example.housematesolution.Business.repositories.UserRepository;
 import org.springframework.stereotype.Service;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -20,11 +21,15 @@ public class ChoreService {
     private final ChoreRepository choreRepository;
     private final HouseRepository houseRepository;
     private final UserRepository userRepository;
+    // Injected instead of calling LocalDateTime.now(), so tests can fix the time
+    private final Clock clock;
 
-    public ChoreService(ChoreRepository choreRepository, HouseRepository houseRepository, UserRepository userRepository) {
+    public ChoreService(ChoreRepository choreRepository, HouseRepository houseRepository,
+                        UserRepository userRepository, Clock clock) {
         this.choreRepository = choreRepository;
         this.houseRepository = houseRepository;
         this.userRepository = userRepository;
+        this.clock = clock;
     }
 
     @Transactional
@@ -40,7 +45,7 @@ public class ChoreService {
             throw new ChoreAlreadyExistsException(cleanedName);
         }
 
-        Chore chore = new Chore(null, cleanedName, intervalDays, effort, LocalDateTime.now(), house);
+        Chore chore = new Chore(null, cleanedName, intervalDays, effort, LocalDateTime.now(clock), house);
         return choreRepository.save(chore);
     }
 
