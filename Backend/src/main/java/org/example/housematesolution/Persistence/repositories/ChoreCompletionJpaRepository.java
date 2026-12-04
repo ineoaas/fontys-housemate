@@ -9,4 +9,6 @@ import java.util.UUID;
 public interface ChoreCompletionJpaRepository extends JpaRepository<ChoreCompletionEntity, UUID> {
 
     List<ChoreCompletionEntity> findByChoreIdOrderByCompletedAtAsc(UUID choreId);
+
+    List<ChoreCompletionEntity> findByHouseIdOrderByCompletedAtAsc(UUID houseId);
 }

@@ -7,6 +7,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.ArrayList;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -29,6 +30,11 @@ public class UserRepositoryImpl implements UserRepository {
         UserEntity savedEntity = jpa.save(userEntity);
         return savedEntity.toDomain();
     }
+    @Override
+    public Optional<User> findByEmail(String email) {
+        return jpa.findByEmail(email).map(UserEntity::toDomain);
+    }
+
     @Override
     public List<User> findByHouseId(UUID houseId){
         List<UserEntity> userEntities = jpa.findByHouseId(houseId);

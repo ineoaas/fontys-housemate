@@ -19,8 +19,16 @@ final class RotationLoads {
     private RotationLoads() {
     }
 
+    // Users saved before joinedAt existed have none; they count as founders (joined first)
+    static final Comparator<LocalDateTime> JOINED_AT =
+            Comparator.nullsFirst(Comparator.naturalOrder());
+
     static final Comparator<User> JOIN_ORDER =
-            Comparator.comparing(User::getJoinedAt).thenComparing(User::getId);
+            Comparator.comparing(User::getJoinedAt, JOINED_AT).thenComparing(User::getId);
+
+    static boolean joinedBefore(User earlier, User member) {
+        return JOINED_AT.compare(earlier.getJoinedAt(), member.getJoinedAt()) < 0;
+    }
 
     static List<User> inJoinOrder(List<User> members) {
         if (members == null || members.isEmpty()) {
@@ -53,7 +61,7 @@ final class RotationLoads {
         return Comparator
                 .comparingInt((User member) -> totalCount.get(member.getId()))
                 .thenComparing(member -> lastDone(member, chore, completions))
-                .thenComparing(User::getJoinedAt)
+                .thenComparing(User::getJoinedAt, JOINED_AT)
                 .thenComparing(User::getId);
     }
 
@@ -72,7 +80,7 @@ final class RotationLoads {
         for (User member : membersInJoinOrder) {
             int lowest = Integer.MAX_VALUE;
             for (User earlier : membersInJoinOrder) {
-                if (!earlier.getJoinedAt().isBefore(member.getJoinedAt())) {
+                if (!joinedBefore(earlier, member)) {
                     continue;
                 }
                 int loadWhenMemberJoined = baselines.get(earlier.getId())

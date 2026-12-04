@@ -4,6 +4,7 @@ import org.example.housematesolution.Business.domain.House;
 import org.example.housematesolution.Business.domain.User;
 import org.example.housematesolution.Business.exceptions.EmailAlreadyUsedException;
 import org.example.housematesolution.Business.exceptions.HouseNotFoundException;
+import org.example.housematesolution.Business.exceptions.InvalidLoginException;
 import org.example.housematesolution.Business.repositories.HouseRepository;
 import org.example.housematesolution.Business.repositories.UserRepository;
 import org.springframework.stereotype.Service;
@@ -67,6 +68,17 @@ public class HouseService {
         // 4. Create the new user (id is null, the database generates it) and save it
         User newUser = new User(null, name, email, house.get());
         return userRepository.save(newUser);
+    }
+
+    // Logs an existing housemate back in: the email must belong to a member of the house with this join code.
+    // Every failure gives the same InvalidLoginException, so nobody can find out which emails or codes exist.
+    public User login(String email, String joinCode) {
+        String cleanJoinCode = joinCode.trim().toUpperCase();
+
+        return userRepository.findByEmail(email.trim())
+                .filter(user -> user.getHouse().getJoinCode().equals(cleanJoinCode))
+                .filter(user -> user.getMovedOutAt() == null)
+                .orElseThrow(InvalidLoginException::new);
     }
 
     public List<User> getHousemates(UUID houseId) {

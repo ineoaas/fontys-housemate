@@ -15,6 +15,8 @@ public interface ChoreRepository {
 
     // Oldest first
     List<ChoreCompletion> findCompletionsByChoreId(UUID choreId);
+    // Oldest first
+    List<ChoreCompletion> findCompletionsByHouseId(UUID houseId);
     ChoreCompletion saveCompletion(ChoreCompletion choreCompletion);
 
     boolean existsByHouseIdAndName(UUID houseId, String name);

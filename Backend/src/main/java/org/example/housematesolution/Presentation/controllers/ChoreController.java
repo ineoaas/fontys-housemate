@@ -2,9 +2,11 @@ package org.example.housematesolution.Presentation.controllers;
 
 import jakarta.validation.Valid;
 import org.example.housematesolution.Business.domain.Chore;
+import org.example.housematesolution.Business.domain.User;
 import org.example.housematesolution.Business.services.ChoreService;
 import org.example.housematesolution.Presentation.dtos.ChoreResponse;
 import org.example.housematesolution.Presentation.dtos.CreateChoreRequest;
+import org.example.housematesolution.Presentation.dtos.HousemateResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -40,5 +42,12 @@ public class ChoreController {
             response.add(ChoreResponse.fromDomain(chore));
         }
         return response;
+    }
+
+    // Who does the chore next, worked out from who did it before
+    @GetMapping("/{choreId}/assignee")
+    public HousemateResponse getAssignee(@PathVariable UUID houseId, @PathVariable UUID choreId) {
+        User assignee = choreService.assignChore(houseId, choreId);
+        return HousemateResponse.fromDomain(assignee);
     }
 }

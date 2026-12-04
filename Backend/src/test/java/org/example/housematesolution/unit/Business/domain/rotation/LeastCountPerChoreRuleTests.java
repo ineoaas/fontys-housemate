@@ -1,8 +1,13 @@
 package org.example.housematesolution.unit.Business.domain.rotation;
 
+import org.example.housematesolution.Business.domain.ChoreCompletion;
+import org.example.housematesolution.Business.domain.User;
 import org.example.housematesolution.Business.domain.rotation.ChoreRotationRule;
 import org.example.housematesolution.Business.domain.rotation.LeastCountPerChoreRule;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.example.housematesolution.unit.Business.domain.rotation.RotationScenarios.*;
@@ -54,5 +59,19 @@ class LeastCountPerChoreRuleTests extends ChoreRotationRuleContract {
     @Test
     void nextAssignee_thirtyCompletions_keepsCountGapAtOne() {
         assertThat(fairnessOverTime(rule).maxCountGap()).isEqualTo(1);
+    }
+
+    // The count of THIS chore decides before the total over all chores does:
+    // Anna has done more chores in total, but never the dishes, so the dishes are hers
+    @Test
+    void nextAssignee_fewerOfThisChoreButMoreInTotal_picksFewestOfThisChore() {
+        List<ChoreCompletion> log = List.of(
+                new ChoreCompletion(UUID.randomUUID(), START.plusDays(5), TRASH, HOUSE, ANNA, ANNA),
+                new ChoreCompletion(UUID.randomUUID(), START.plusDays(6), VACUUM, HOUSE, ANNA, ANNA),
+                new ChoreCompletion(UUID.randomUUID(), START.plusDays(7), DISHES, HOUSE, BEN, BEN));
+
+        User picked = rule.nextAssignee(List.of(ANNA, BEN), DISHES, log);
+
+        assertThat(picked.getId()).isEqualTo(ANNA.getId());
     }
 }
