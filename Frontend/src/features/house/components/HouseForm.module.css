@@ -1,0 +1,22 @@
+.form {
+  flex: 1 1 320px;
+  gap: 18px;
+  padding: 28px;
+}
+
+.form h2 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 30px;
+  letter-spacing: -0.6px;
+}
+
+.intro {
+  font-size: 14px;
+  color: var(--color-muted);
+}
+
+.submit {
+  align-self: flex-start;
+  margin-top: 6px;
+}

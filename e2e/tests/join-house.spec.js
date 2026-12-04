@@ -18,7 +18,7 @@ test('joinHouse_validJoinCode_showsDashboardListingBothHousemates', async ({ pag
   await form.getByLabel('Email').fill(uniqueEmail('Justin'))
   await form.getByRole('button', { name: 'Join house' }).click()
 
-  await expect(page.getByRole('heading', { name: 'Welcome, Justin!' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Welcome, Justin' })).toBeVisible()
   await expect(page.getByRole('listitem').filter({ hasText: 'Inci' })).toBeVisible()
   await expect(page.getByRole('listitem').filter({ hasText: 'Justin' })).toBeVisible()
 })

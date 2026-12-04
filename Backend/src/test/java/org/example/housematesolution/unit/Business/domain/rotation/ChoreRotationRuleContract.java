@@ -28,6 +28,26 @@ abstract class ChoreRotationRuleContract {
         return sim.log;
     }
 
+    // Users saved before the joined_at column existed have no join time
+    @Test
+    void nextAssignee_memberWithoutJoinedAt_treatsThemAsFounder() {
+        User legacy = member("00000000-0000-0000-0000-000000000009", "Legacy", null);
+
+        User picked = rule().nextAssignee(List.of(ANNA, legacy), DISHES, List.of());
+
+        assertThat(picked.getId()).isEqualTo(legacy.getId());
+    }
+
+    @Test
+    void nextAssignee_memberWithoutJoinedAtAndHistory_doesNotThrow() {
+        User legacy = member("00000000-0000-0000-0000-000000000009", "Legacy", null);
+        List<User> members = List.of(ANNA, BEN, legacy);
+
+        User picked = rule().nextAssignee(members, DISHES, sampleLog());
+
+        assertThat(members).extracting(User::getId).contains(picked.getId());
+    }
+
     @Test
     void nextAssignee_sameInputTwice_returnsSameMember() {
         List<ChoreCompletion> log = sampleLog();

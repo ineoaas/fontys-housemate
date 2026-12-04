@@ -1,0 +1,48 @@
+.summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--gap);
+}
+
+@media (max-width: 1100px) {
+  .summary {
+    grid-template-columns: 1fr;
+  }
+}
+
+.summaryCard {
+  gap: 6px;
+  min-height: 216px;
+  padding: 26px;
+}
+
+.houseName {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 30px;
+  letter-spacing: -0.6px;
+  overflow-wrap: anywhere;
+}
+
+.code,
+.count {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 44px;
+}
+
+.hint {
+  font-size: 14px;
+  color: var(--color-muted);
+}
+
+.housemates {
+  max-width: 540px;
+}
+
+.housemates h2 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 24px;
+  letter-spacing: -0.48px;
+}

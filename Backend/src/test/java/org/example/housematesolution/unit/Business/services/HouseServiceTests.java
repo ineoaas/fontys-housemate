@@ -4,6 +4,7 @@ import org.example.housematesolution.Business.domain.House;
 import org.example.housematesolution.Business.domain.User;
 import org.example.housematesolution.Business.exceptions.EmailAlreadyUsedException;
 import org.example.housematesolution.Business.exceptions.HouseNotFoundException;
+import org.example.housematesolution.Business.exceptions.InvalidLoginException;
 import org.example.housematesolution.Business.repositories.HouseRepository;
 import org.example.housematesolution.Business.repositories.UserRepository;
 import org.example.housematesolution.Business.services.HouseService;
@@ -12,12 +13,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -194,5 +197,90 @@ class HouseServiceTests {
                 .isInstanceOf(HouseNotFoundException.class);
 
         verify(userRepository, never()).findByHouseId(any(UUID.class));
+    }
+
+    // ---------- login ----------
+
+    private User member(String email, House home, LocalDateTime movedOutAt) {
+        return new User(UUID.randomUUID(), "Inci", email, home, LocalDateTime.of(2026, 9, 1, 12, 0), movedOutAt);
+    }
+
+    @Test
+    void login_emailAndJoinCodeMatch_returnsThatUser() {
+        User inci = member("inci@example.com", house, null);
+        when(userRepository.findByEmail("inci@example.com")).thenReturn(Optional.of(inci));
+
+        User loggedIn = houseService.login("inci@example.com", "ABC123");
+
+        assertThat(loggedIn.getId()).isEqualTo(inci.getId());
+    }
+
+    // Join codes are stored in capitals, so the same cleaning as joinHouse applies
+    @Test
+    void login_joinCodeWithSpacesAndLowercase_returnsThatUser() {
+        User inci = member("inci@example.com", house, null);
+        when(userRepository.findByEmail("inci@example.com")).thenReturn(Optional.of(inci));
+
+        User loggedIn = houseService.login("inci@example.com", "  abc123 ");
+
+        assertThat(loggedIn.getId()).isEqualTo(inci.getId());
+    }
+
+    @Test
+    void login_emailWithSurroundingSpaces_looksUpTrimmedEmail() {
+        User inci = member("inci@example.com", house, null);
+        when(userRepository.findByEmail("inci@example.com")).thenReturn(Optional.of(inci));
+
+        User loggedIn = houseService.login(" inci@example.com ", "ABC123");
+
+        assertThat(loggedIn.getId()).isEqualTo(inci.getId());
+    }
+
+    @Test
+    void login_unknownEmail_throwsInvalidLogin() {
+        when(userRepository.findByEmail("nobody@example.com")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> houseService.login("nobody@example.com", "ABC123"))
+                .isInstanceOf(InvalidLoginException.class);
+    }
+
+    // Knowing another house's code must not let you into it
+    @Test
+    void login_joinCodeOfOtherHouse_throwsInvalidLogin() {
+        when(userRepository.findByEmail("inci@example.com")).thenReturn(Optional.of(member("inci@example.com", house, null)));
+
+        assertThatThrownBy(() -> houseService.login("inci@example.com", "XYZ789"))
+                .isInstanceOf(InvalidLoginException.class);
+    }
+
+    // Unknown email and wrong code give the same message, so the response doesn't reveal which emails exist
+    @Test
+    void login_unknownEmailOrWrongCode_throwSameMessage() {
+        when(userRepository.findByEmail("nobody@example.com")).thenReturn(Optional.empty());
+        when(userRepository.findByEmail("inci@example.com")).thenReturn(Optional.of(member("inci@example.com", house, null)));
+
+        Throwable unknownEmail = catchThrowable(() -> houseService.login("nobody@example.com", "ABC123"));
+        Throwable wrongCode = catchThrowable(() -> houseService.login("inci@example.com", "XYZ789"));
+
+        assertThat(wrongCode).hasMessage(unknownEmail.getMessage());
+    }
+
+    @Test
+    void login_userMovedOut_throwsInvalidLogin() {
+        when(userRepository.findByEmail("inci@example.com"))
+                .thenReturn(Optional.of(member("inci@example.com", house, LocalDateTime.of(2026, 11, 30, 12, 0))));
+
+        assertThatThrownBy(() -> houseService.login("inci@example.com", "ABC123"))
+                .isInstanceOf(InvalidLoginException.class);
+    }
+
+    @Test
+    void login_anyInput_savesNothing() {
+        when(userRepository.findByEmail("inci@example.com")).thenReturn(Optional.of(member("inci@example.com", house, null)));
+
+        houseService.login("inci@example.com", "ABC123");
+
+        verify(userRepository, never()).save(any(User.class));
+        verify(houseRepository, never()).save(any(House.class));
     }
 }

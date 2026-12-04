@@ -1,0 +1,30 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: var(--border);
+  border-radius: var(--radius-row);
+  background: var(--color-card);
+}
+
+.name {
+  flex: 1;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.you {
+  padding: 6px 12px;
+  border: var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--color-sand);
+  font-weight: 700;
+  font-size: 13px;
+}

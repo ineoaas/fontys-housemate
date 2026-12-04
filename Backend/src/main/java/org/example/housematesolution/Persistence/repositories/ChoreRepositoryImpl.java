@@ -66,6 +66,17 @@ public class ChoreRepositoryImpl implements ChoreRepository {
     }
 
     @Override
+    public List<ChoreCompletion> findCompletionsByHouseId(UUID houseId) {
+        List<ChoreCompletionEntity> completionEntities = completionJpa.findByHouseIdOrderByCompletedAtAsc(houseId);
+
+        List<ChoreCompletion> completions = new ArrayList<>();
+        for (ChoreCompletionEntity completionEntity : completionEntities) {
+            completions.add(completionEntity.toDomain());
+        }
+        return completions;
+    }
+
+    @Override
     public ChoreCompletion saveCompletion(ChoreCompletion choreCompletion) {
         ChoreCompletionEntity completionEntity = ChoreCompletionEntity.fromDomain(choreCompletion);
         ChoreCompletionEntity savedEntity = completionJpa.save(completionEntity);

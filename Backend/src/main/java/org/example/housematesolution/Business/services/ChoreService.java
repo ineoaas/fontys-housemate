@@ -2,8 +2,13 @@ package org.example.housematesolution.Business.services;
 
 import jakarta.transaction.Transactional;
 import org.example.housematesolution.Business.domain.Chore;
+import org.example.housematesolution.Business.domain.ChoreCompletion;
 import org.example.housematesolution.Business.domain.House;
+import org.example.housematesolution.Business.domain.User;
+import org.example.housematesolution.Business.domain.rotation.ChoreRotationRule;
+import org.example.housematesolution.Business.domain.rotation.LeastCountPerChoreRule;
 import org.example.housematesolution.Business.exceptions.ChoreAlreadyExistsException;
+import org.example.housematesolution.Business.exceptions.ChoreNotFoundException;
 import org.example.housematesolution.Business.exceptions.HouseNotFoundException;
 import org.example.housematesolution.Business.repositories.ChoreRepository;
 import org.example.housematesolution.Business.repositories.HouseRepository;
@@ -23,6 +28,8 @@ public class ChoreService {
     private final UserRepository userRepository;
     // Injected instead of calling LocalDateTime.now(), so tests can fix the time
     private final Clock clock;
+    // Variant B: whoever has done this chore the fewest times
+    private final ChoreRotationRule rotationRule = new LeastCountPerChoreRule();
 
     public ChoreService(ChoreRepository choreRepository, HouseRepository houseRepository,
                         UserRepository userRepository, Clock clock) {
@@ -54,5 +61,19 @@ public class ChoreService {
             throw new HouseNotFoundException(houseId);
         }
         return choreRepository.findByHouseId(houseId);
+    }
+    // Works out who does the chore next from the completion log, so the turn is never stored a chore of another house counts as not found, so houses can't see each other's chores
+    public User assignChore(UUID houseId, UUID choreId) {
+        Chore chore = choreRepository.findById(choreId)
+                .filter(found -> found.getHouse().getId().equals(houseId))
+                .orElseThrow(() -> new ChoreNotFoundException(choreId));
+
+        List<User> currentMembers = userRepository.findByHouseId(houseId).stream()
+                .filter(member -> member.getMovedOutAt() == null)
+                .toList();
+        // All of the house's completions, because ties are broken on completions across all chores
+        List<ChoreCompletion> completions = choreRepository.findCompletionsByHouseId(houseId);
+
+        return rotationRule.nextAssignee(currentMembers, chore, completions);
     }
 }

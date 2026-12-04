@@ -10,7 +10,7 @@ export function formWithHeading(page, heading) {
   return page.locator('form').filter({ has: page.getByRole('heading', { name: heading }) })
 }
 
-// The app keeps the logged-in user in memory only, so every test starts by creating or joining a house
+// Every test starts on the home page by creating a house; each test gets a fresh browser, so nobody is logged in yet
 export async function createHouseThroughUi(page, { houseName, name }) {
   await page.goto('/')
   const form = formWithHeading(page, 'Create a house')
@@ -18,5 +18,5 @@ export async function createHouseThroughUi(page, { houseName, name }) {
   await form.getByLabel('Your name').fill(name)
   await form.getByLabel('Email').fill(uniqueEmail(name))
   await form.getByRole('button', { name: 'Create house' }).click()
-  await expect(page.getByRole('heading', { name: `Welcome, ${name}!` })).toBeVisible()
+  await expect(page.getByRole('heading', { name: `Welcome, ${name}` })).toBeVisible()
 }

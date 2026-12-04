@@ -1,0 +1,97 @@
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 8px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+/* Column headings use the eyebrow style */
+.table thead th {
+  padding-top: 0;
+  padding-bottom: 6px;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 1.3px;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+/* Dashed divider above every row, the line asset from the design */
+.table tbody tr {
+  height: 70px;
+  background: url('../../../assets/icons/divider-dashed.svg') left top / 100% 2px no-repeat;
+}
+
+.name {
+  font-weight: 600;
+  font-size: 17px;
+}
+
+.name::first-letter {
+  text-transform: uppercase;
+}
+
+.assignee {
+  width: 200px;
+}
+
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.personName {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.unknown {
+  color: var(--color-muted);
+  font-size: 15px;
+}
+
+.repeats {
+  width: 200px;
+  font-weight: 500;
+  font-size: 15px;
+}
+
+.effort {
+  width: 120px;
+}
+
+.empty {
+  color: var(--color-muted);
+  font-size: 15px;
+}
+
+@media (max-width: 760px) {
+  /* On a phone only the avatar shows; its name stays readable for screen readers */
+  .assignee {
+    width: 44px;
+  }
+
+  .personName {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .repeats {
+    width: auto;
+    font-size: 14px;
+  }
+
+  .effort {
+    width: 54px;
+  }
+}

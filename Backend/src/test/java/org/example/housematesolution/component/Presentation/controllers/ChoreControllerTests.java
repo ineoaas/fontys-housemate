@@ -2,7 +2,9 @@ package org.example.housematesolution.component.Presentation.controllers;
 
 import org.example.housematesolution.Business.domain.Chore;
 import org.example.housematesolution.Business.domain.House;
+import org.example.housematesolution.Business.domain.User;
 import org.example.housematesolution.Business.exceptions.ChoreAlreadyExistsException;
+import org.example.housematesolution.Business.exceptions.ChoreNotFoundException;
 import org.example.housematesolution.Business.exceptions.HouseNotFoundException;
 import org.example.housematesolution.Business.services.ChoreService;
 import org.example.housematesolution.Presentation.controllers.ChoreController;
@@ -172,5 +174,45 @@ class ChoreControllerTests {
     void getChores_houseIdIsNotUuid_returns400() throws Exception {
         mockMvc.perform(get("/houses/{houseId}/chores", "not-a-uuid"))
                 .andExpect(status().isBadRequest());
+    }
+
+    // ---------- GET /houses/{houseId}/chores/{choreId}/assignee ----------
+
+    @Test
+    void getAssignee_choreExists_returns200WithIdAndName() throws Exception {
+        UUID choreId = UUID.randomUUID();
+        User anna = new User(UUID.randomUUID(), "Anna", "anna@example.com", house, LocalDateTime.now(), null);
+        when(choreService.assignChore(house.getId(), choreId)).thenReturn(anna);
+
+        mockMvc.perform(get("/houses/{houseId}/chores/{choreId}/assignee", house.getId(), choreId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(anna.getId().toString()))
+                .andExpect(jsonPath("$.name").value("Anna"))
+                .andExpect(jsonPath("$.email").doesNotExist());
+    }
+
+    @Test
+    void getAssignee_choreNotFound_returns404() throws Exception {
+        UUID choreId = UUID.randomUUID();
+        when(choreService.assignChore(house.getId(), choreId)).thenThrow(new ChoreNotFoundException(choreId));
+
+        mockMvc.perform(get("/houses/{houseId}/chores/{choreId}/assignee", house.getId(), choreId))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void getAssignee_choreIdIsNotUuid_returns400WithoutCallingService() throws Exception {
+        mockMvc.perform(get("/houses/{houseId}/chores/{choreId}/assignee", house.getId(), "not-a-uuid"))
+                .andExpect(status().isBadRequest());
+
+        verify(choreService, never()).assignChore(any(), any());
+    }
+
+    @Test
+    void getAssignee_houseIdIsNotUuid_returns400WithoutCallingService() throws Exception {
+        mockMvc.perform(get("/houses/{houseId}/chores/{choreId}/assignee", "not-a-uuid", UUID.randomUUID()))
+                .andExpect(status().isBadRequest());
+
+        verify(choreService, never()).assignChore(any(), any());
     }
 }

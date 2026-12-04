@@ -57,6 +57,8 @@ class ChoreRepositoryImplTests {
     private User bob;
     private Chore dishes;
     private Chore trash;
+    private User outsider;
+    private Chore vacuum;
 
     @BeforeEach
     void setUp() {
@@ -67,7 +69,10 @@ class ChoreRepositoryImplTests {
         ChoreEntity trashEntity = choreJpaRepository.save(new ChoreEntity(null, "Trash", 7, 2, MONDAY, houseEntity));
 
         HouseEntity otherHouseEntity = houseJpaRepository.save(new HouseEntity(null, "Other House", "XYZ789"));
-        choreJpaRepository.save(new ChoreEntity(null, "Vacuum", 7, 3, MONDAY, otherHouseEntity));
+        UserEntity outsiderEntity = userJpaRepository.save(new UserEntity(null, "Outsider", "outsider@example.com", otherHouseEntity));
+        ChoreEntity vacuumEntity = choreJpaRepository.save(new ChoreEntity(null, "Vacuum", 7, 3, MONDAY, otherHouseEntity));
+        outsider = outsiderEntity.toDomain();
+        vacuum = vacuumEntity.toDomain();
 
         house = houseEntity.toDomain();
         alice = aliceEntity.toDomain();
@@ -179,5 +184,39 @@ class ChoreRepositoryImplTests {
     @Test
     void existsByHouseIdAndName_nameOnlyExistsInOtherHouse_returnsFalse() {
         assertThat(choreRepository.existsByHouseIdAndName(house.getId(), "Vacuum")).isFalse();
+    }
+
+    // ---------- findCompletionsByHouseId (the rotation reads the whole house's log) ----------
+
+    // Household isolation: another house's completions must never influence this house's rotation
+    @Test
+    void findCompletionsByHouseId_otherHouseHasCompletions_returnsOnlyThatHousesCompletions() {
+        choreRepository.saveCompletion(new ChoreCompletion(null, MONDAY, dishes, house, alice, alice));
+        choreRepository.saveCompletion(new ChoreCompletion(null, TUESDAY, vacuum, vacuum.getHouse(), outsider, outsider));
+        flushAndClear();
+
+        List<ChoreCompletion> stored = choreRepository.findCompletionsByHouseId(house.getId());
+
+        assertThat(stored).singleElement()
+                .satisfies(completion -> assertThat(completion.getChore().getId()).isEqualTo(dishes.getId()));
+    }
+
+    @Test
+    void findCompletionsByHouseId_severalChoresSavedOutOfOrder_returnsAllOldestFirst() {
+        choreRepository.saveCompletion(new ChoreCompletion(null, WEDNESDAY, dishes, house, alice, alice));
+        choreRepository.saveCompletion(new ChoreCompletion(null, MONDAY, trash, house, bob, bob));
+        choreRepository.saveCompletion(new ChoreCompletion(null, TUESDAY, dishes, house, bob, alice));
+        flushAndClear();
+
+        List<ChoreCompletion> stored = choreRepository.findCompletionsByHouseId(house.getId());
+
+        assertThat(stored)
+                .extracting(ChoreCompletion::getCompletedAt)
+                .containsExactly(MONDAY, TUESDAY, WEDNESDAY);
+    }
+
+    @Test
+    void findCompletionsByHouseId_houseHasNoCompletions_returnsEmpty() {
+        assertThat(choreRepository.findCompletionsByHouseId(house.getId())).isEmpty();
     }
 }

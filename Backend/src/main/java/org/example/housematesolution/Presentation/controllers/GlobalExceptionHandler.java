@@ -1,8 +1,10 @@
 package org.example.housematesolution.Presentation.controllers;
 
 import org.example.housematesolution.Business.exceptions.ChoreAlreadyExistsException;
+import org.example.housematesolution.Business.exceptions.ChoreNotFoundException;
 import org.example.housematesolution.Business.exceptions.EmailAlreadyUsedException;
 import org.example.housematesolution.Business.exceptions.HouseNotFoundException;
+import org.example.housematesolution.Business.exceptions.InvalidLoginException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
@@ -20,6 +22,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HouseNotFoundException.class)
     public ResponseEntity<String> handleHouseNotFound(HouseNotFoundException e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+    }
+
+    @ExceptionHandler(ChoreNotFoundException.class)
+    public ResponseEntity<String> handleChoreNotFound(ChoreNotFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+    }
+
+    @ExceptionHandler(InvalidLoginException.class)
+    public ResponseEntity<String> handleInvalidLogin(InvalidLoginException e) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(e.getMessage());
     }
 
     @ExceptionHandler(EmailAlreadyUsedException.class)

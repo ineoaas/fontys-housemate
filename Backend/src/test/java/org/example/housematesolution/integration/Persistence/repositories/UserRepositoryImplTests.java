@@ -16,7 +16,9 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -104,5 +106,72 @@ class UserRepositoryImplTests {
         List<User> members = userRepository.findByHouseId(mainStreet.getId());
 
         assertThat(members).extracting(User::getName).containsExactlyInAnyOrder("Inci", "Justin");
+    }
+
+    // ---------- joinedAt / movedOutAt (chore rotation needs the join order) ----------
+
+    @Test
+    void save_newUserWithoutJoinedAt_databaseSetsJoinedAt() {
+        userRepository.save(new User(null, "Inci", "inci@example.com", mainStreet));
+        flushAndClear();
+
+        User stored = userRepository.findByHouseId(mainStreet.getId()).getFirst();
+
+        assertThat(stored.getJoinedAt()).isNotNull();
+    }
+
+    // updatable = false: saving the user again (e.g. after a change) must not move them in the join order
+    @Test
+    void save_existingUserWithOtherJoinedAt_keepsOriginalJoinedAt() {
+        User saved = userRepository.save(new User(null, "Inci", "inci@example.com", mainStreet));
+        flushAndClear();
+        LocalDateTime original = userRepository.findByHouseId(mainStreet.getId()).getFirst().getJoinedAt();
+
+        userRepository.save(new User(saved.getId(), "Inci", "inci@example.com", mainStreet,
+                original.minusYears(1), null));
+        flushAndClear();
+
+        assertThat(userRepository.findByHouseId(mainStreet.getId()).getFirst().getJoinedAt()).isEqualTo(original);
+    }
+
+    @Test
+    void save_userStillLivingThere_storesNullMovedOutAt() {
+        userRepository.save(new User(null, "Inci", "inci@example.com", mainStreet));
+        flushAndClear();
+
+        assertThat(userRepository.findByHouseId(mainStreet.getId()).getFirst().getMovedOutAt()).isNull();
+    }
+
+    @Test
+    void save_userMovedOut_storesMovedOutAt() {
+        LocalDateTime movedOut = LocalDateTime.of(2026, 11, 30, 12, 0);
+        userRepository.save(new User(null, "Inci", "inci@example.com", mainStreet,
+                movedOut.minusMonths(6), movedOut));
+        flushAndClear();
+
+        assertThat(userRepository.findByHouseId(mainStreet.getId()).getFirst().getMovedOutAt()).isEqualTo(movedOut);
+    }
+
+    // ---------- findByEmail (login) ----------
+
+    @Test
+    void findByEmail_emailUsed_returnsThatUserWithHouse() {
+        User saved = userRepository.save(new User(null, "Inci", "inci@example.com", mainStreet));
+        flushAndClear();
+
+        Optional<User> found = userRepository.findByEmail("inci@example.com");
+
+        assertThat(found).hasValueSatisfying(user -> {
+            assertThat(user.getId()).isEqualTo(saved.getId());
+            assertThat(user.getHouse().getJoinCode()).isEqualTo("ABC123");
+        });
+    }
+
+    @Test
+    void findByEmail_emailNotUsed_returnsEmpty() {
+        userRepository.save(new User(null, "Inci", "inci@example.com", mainStreet));
+        flushAndClear();
+
+        assertThat(userRepository.findByEmail("nobody@example.com")).isEmpty();
     }
 }
