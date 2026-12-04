@@ -9,6 +9,7 @@ export default defineConfig({
     proxy: {
       '/houses': 'http://localhost:8080',
       '/users': 'http://localhost:8080',
+      '/sessions': 'http://localhost:8080',
     },
   },
   // Component tests (Vitest + React Testing Library), run with `npm test`
