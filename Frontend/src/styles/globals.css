@@ -1,0 +1,70 @@
+@import './variables.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-ui);
+  font-size: 16px;
+  line-height: normal;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p,
+ul {
+  margin: 0;
+}
+
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-person-4);
+  outline-offset: 2px;
+}
+
+/* Small uppercase label above titles and inside cards ("WEEK 46", "NEXT CHORE") */
+.eyebrow {
+  font-family: var(--font-ui);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 1.3px;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+/* Error text shown under forms and lists */
+.error {
+  align-self: flex-start;
+  padding: 6px 12px;
+  border: var(--border);
+  /* Not a pill: longer messages wrap onto two lines */
+  border-radius: var(--radius-row);
+  background: var(--color-late-bg);
+  color: var(--color-money-out);
+  font-weight: 700;
+  font-size: 13px;
+}

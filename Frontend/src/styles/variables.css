@@ -1,0 +1,37 @@
+/* Design tokens from the Figma file "Housemates - Hi-fi Prototype".
+   Use these variables instead of hard-coded colours, fonts or radii. */
+:root {
+  /* Colours */
+  --color-ink: #1a1714;
+  --color-paper: #f6f1e7;
+  --color-sand: #efe6d4;
+  --color-card: #ffffff;
+  --color-muted: #5c554c;
+  --color-person-you: #ffd45c;
+  --color-person-2: #c6b5ff;
+  --color-person-3: #8fe0bc;
+  --color-person-4: #9ccbff;
+  --color-late-bg: #ffe1d9;
+  --color-done-bg: #cdefd9;
+  --color-done-fg: #145c36;
+  --color-money-out: #a12a12;
+
+  /* Fonts */
+  --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-ui: 'Instrument Sans', system-ui, sans-serif;
+  --font-mono: 'DM Mono', ui-monospace, monospace;
+
+  /* Borders, radii and shadows */
+  --border: 2px solid var(--color-ink);
+  --radius-pill: 999px;
+  --radius-card: 28px;
+  --radius-panel: 22px;
+  --radius-row: 18px;
+  --shadow-button: 3px 3px 0 var(--color-ink);
+  --shadow-hero: 6px 6px 0 var(--color-ink);
+
+  /* Layout */
+  --sidebar-width: 260px;
+  --page-padding: 40px;
+  --gap: 24px;
+}

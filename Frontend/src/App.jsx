@@ -1,28 +1,40 @@
 import { useState } from 'react'
-import Sidebar from './components/Sidebar.jsx'
-import HomePage from './Pages/Home/HomePage.jsx'
-import DashboardPage from './Pages/Dashboard/DashboardPage.jsx'
-import ChoresPage from './Pages/Chores/ChoresPage.jsx'
+import AppLayout from './components/layout/AppLayout'
+import { useCurrentUser } from './features/auth/hooks/useCurrentUser.js'
+import ChoresPage from './pages/Chores/ChoresPage.jsx'
+import DashboardPage from './pages/Dashboard/DashboardPage.jsx'
+import HomePage from './pages/Home/HomePage.jsx'
 
 function App() {
-  const [user, setUser] = useState(null)
+  const { user, logIn, logOut } = useCurrentUser()
   const [page, setPage] = useState('dashboard')
+  // "Add chore" on the dashboard opens the chores page with the form already open
+  const [choreFormOpen, setChoreFormOpen] = useState(false)
 
   if (user === null) {
-    return <HomePage onSuccess={setUser} />
+    return <HomePage onSuccess={logIn} />
   }
 
-  function handleBack() {
-    setUser(null)
-    setPage('dashboard')
+  function navigate(nextPage) {
+    setChoreFormOpen(false)
+    setPage(nextPage)
+  }
+
+  function handleAddChore() {
+    setChoreFormOpen(true)
+    setPage('chores')
+  }
+
+  function handleLogOut() {
+    logOut()
+    navigate('dashboard')
   }
 
   return (
-    <div>
-      <Sidebar currentPage={page} onNavigate={setPage} />
-      {page === 'dashboard' && <DashboardPage user={user} onBack={handleBack} />}
-      {page === 'chores' && <ChoresPage user={user} />}
-    </div>
+    <AppLayout user={user} currentPage={page} onNavigate={navigate} onLogOut={handleLogOut}>
+      {page === 'dashboard' && <DashboardPage user={user} onAddChore={handleAddChore} />}
+      {page === 'chores' && <ChoresPage user={user} initialFormOpen={choreFormOpen} />}
+    </AppLayout>
   )
 }
 
