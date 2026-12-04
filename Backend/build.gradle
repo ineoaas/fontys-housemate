@@ -70,6 +70,11 @@ tasks.register('integrationTest', Test) {
 
 tasks.named('jacocoTestReport') {
     dependsOn 'test'
+    // The Persistence layer is only tested by the integration tests (real PostgreSQL), so their coverage
+    // is merged in when they ran: `./gradlew test integrationTest jacocoTestReport` (what CI does before SonarQube).
+    // A plain `./gradlew test` still works and reports the unit + component coverage only.
+    mustRunAfter 'integrationTest'
+    executionData.from(fileTree(layout.buildDirectory.dir('jacoco')).include('test.exec', 'integrationTest.exec'))
     reports {
         xml.required = true // the format SonarQube Cloud reads
         html.required = true // for looking at coverage yourself: build/reports/jacoco/test/html/index.html

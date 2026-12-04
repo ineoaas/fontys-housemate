@@ -24,11 +24,18 @@ export async function post(url, data) {
   return handle(response)
 }
 
-// URL under one house, e.g. houseUrl(id, 'chores') -> /houses/{id}/chores.
-// Throws before any request is sent when the id is not a UUID.
-export function houseUrl(houseId, path) {
-  if (!isUuid(houseId)) {
-    throw new Error(`${houseId} is not a valid house ID`)
+// Every id that goes into a URL must pass through here. Ids come from localStorage or from backend
+// responses, so a tampered value like "../../admin" could otherwise point the request somewhere else
+// (client-side request forgery). Throws before any request is sent when the id is not a UUID.
+export function uuidSegment(id, kind) {
+  if (!isUuid(id)) {
+    throw new Error(`${id} is not a valid ${kind} ID`)
   }
-  return `/houses/${encodeURIComponent(houseId)}/${path}`
+  return encodeURIComponent(id)
+}
+
+// URL under one house, e.g. houseUrl(id, 'chores') -> /houses/{id}/chores.
+// path must be fixed text or built with uuidSegment.
+export function houseUrl(houseId, path) {
+  return `/houses/${uuidSegment(houseId, 'house')}/${path}`
 }

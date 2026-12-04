@@ -36,6 +36,13 @@ jobs:
           name: backend-coverage
           path: Backend/build/reports/jacoco/test/html
 
+      # The Persistence layer is only covered by the integration tests, so run them before SonarQube
+      # and rebuild the JaCoCo report with their coverage merged in (main only; PRs run them in the integration job)
+      - name: Integration tests for SonarQube Cloud coverage
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        working-directory: Backend
+        run: ./gradlew integrationTest jacocoTestReport --no-daemon
+
       # SonarQube Cloud also checks frontend coverage, so make the lcov report here (main only)
       - uses: actions/setup-node@v6
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

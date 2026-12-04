@@ -5,6 +5,10 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { server } from '../../test/server.js'
 import ChoresPage from './ChoresPage.jsx'
 
+// Chore ids must be UUIDs: the frontend refuses to put anything else in a URL
+const CHORE_1 = '0a1b2c3d-0000-4000-8000-000000000001'
+const CHORE_2 = '0a1b2c3d-0000-4000-8000-000000000002'
+
 const user = { id: 'u1', name: 'Inci', houseId: '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b' }
 
 describe('ChoresPage', () => {
@@ -20,8 +24,8 @@ describe('ChoresPage', () => {
     server.use(
       http.get('/houses/:houseId/chores', () =>
         HttpResponse.json([
-          { id: 'c1', name: 'dishes', intervalDays: 1, effort: 2 },
-          { id: 'c2', name: 'vacuum', intervalDays: 3, effort: 3 },
+          { id: CHORE_1, name: 'dishes', intervalDays: 1, effort: 2 },
+          { id: CHORE_2, name: 'vacuum', intervalDays: 3, effort: 3 },
         ]),
       ),
     )
@@ -36,7 +40,7 @@ describe('ChoresPage', () => {
   })
 
   it('render_assignedToCurrentUser_showsYouAsNextUp', async () => {
-    server.use(http.get('/houses/:houseId/chores', () => HttpResponse.json([{ id: 'c1', name: 'dishes', intervalDays: 1, effort: 2 }])))
+    server.use(http.get('/houses/:houseId/chores', () => HttpResponse.json([{ id: CHORE_1, name: 'dishes', intervalDays: 1, effort: 2 }])))
 
     render(<ChoresPage user={user} />)
 
@@ -46,7 +50,7 @@ describe('ChoresPage', () => {
 
   it('render_assignedToHousemate_showsTheirNameAsNextUp', async () => {
     server.use(
-      http.get('/houses/:houseId/chores', () => HttpResponse.json([{ id: 'c1', name: 'dishes', intervalDays: 1, effort: 2 }])),
+      http.get('/houses/:houseId/chores', () => HttpResponse.json([{ id: CHORE_1, name: 'dishes', intervalDays: 1, effort: 2 }])),
       http.get('/houses/:houseId/chores/:choreId/assignee', () => HttpResponse.json({ id: 'u2', name: 'Justin' })),
     )
 
@@ -60,12 +64,12 @@ describe('ChoresPage', () => {
     server.use(
       http.get('/houses/:houseId/chores', () =>
         HttpResponse.json([
-          { id: 'c1', name: 'dishes', intervalDays: 1, effort: 2 },
-          { id: 'c2', name: 'vacuum', intervalDays: 3, effort: 3 },
+          { id: CHORE_1, name: 'dishes', intervalDays: 1, effort: 2 },
+          { id: CHORE_2, name: 'vacuum', intervalDays: 3, effort: 3 },
         ]),
       ),
       http.get('/houses/:houseId/chores/:choreId/assignee', ({ params }) =>
-        params.choreId === 'c1'
+        params.choreId === CHORE_1
           ? new HttpResponse('Server error', { status: 500 })
           : HttpResponse.json({ id: 'u2', name: 'Justin' }),
       ),
@@ -78,6 +82,30 @@ describe('ChoresPage', () => {
     const vacuum = screen.getByRole('row', { name: /vacuum/ })
     expect(within(vacuum).getByText('Justin')).toBeInTheDocument()
     expect(screen.queryByText('Server error')).not.toBeInTheDocument()
+  })
+
+  // A tampered id is never put in a URL, and only that chore's assignee is missing
+  it('render_choreIdIsNotUuid_showsUnknownForThatChoreAndKeepsOthers', async () => {
+    let tamperedRequested = false
+    server.use(
+      http.get('/houses/:houseId/chores', () =>
+        HttpResponse.json([
+          { id: '../../admin', name: 'dishes', intervalDays: 1, effort: 2 },
+          { id: CHORE_2, name: 'vacuum', intervalDays: 3, effort: 3 },
+        ]),
+      ),
+      http.get('/houses/:houseId/chores/:choreId/assignee', ({ params }) => {
+        if (params.choreId !== CHORE_2) tamperedRequested = true
+        return HttpResponse.json({ id: 'u2', name: 'Justin' })
+      }),
+    )
+
+    render(<ChoresPage user={user} />)
+
+    const dishes = await screen.findByRole('row', { name: /dishes/ })
+    expect(within(dishes).getByText('Unknown')).toBeInTheDocument()
+    expect(await within(screen.getByRole('row', { name: /vacuum/ })).findByText('Justin')).toBeInTheDocument()
+    expect(tamperedRequested).toBe(false)
   })
 
   it('addChore_notClicked_formIsHidden', async () => {
@@ -95,7 +123,7 @@ describe('ChoresPage', () => {
       http.get('/houses/:houseId/chores', () => HttpResponse.json(chores)),
       http.post('/houses/:houseId/chores', async ({ request }) => {
         const body = await request.json()
-        const chore = { id: 'c1', ...body, name: body.name.toLowerCase() }
+        const chore = { id: CHORE_1, ...body, name: body.name.toLowerCase() }
         chores.push(chore)
         return HttpResponse.json(chore, { status: 201 })
       }),
