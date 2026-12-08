@@ -2,7 +2,8 @@ import Avatar from '../../../components/common/Avatar'
 import { personColor } from '../../../utils/personColor.js'
 import styles from './HousematesList.module.css'
 
-function HousematesList({ housemates, currentUserId }) {
+// credits: optional { [housemateId]: number }; a housemate without an entry shows no credit badge
+function HousematesList({ housemates, currentUserId, credits = {} }) {
   return (
     <ul className={styles.list}>
       {housemates.map((housemate, index) => (
@@ -10,6 +11,11 @@ function HousematesList({ housemates, currentUserId }) {
           <Avatar name={housemate.name} color={personColor(housemate.id, currentUserId, index)} />
           <span className={styles.name}>{housemate.name}</span>
           {housemate.id === currentUserId && <span className={styles.you}>You</span>}
+          {housemate.id in credits && (
+            <span className={styles.credits}>
+              {credits[housemate.id]} {credits[housemate.id] === 1 ? 'credit' : 'credits'}
+            </span>
+          )}
         </li>
       ))}
     </ul>

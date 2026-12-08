@@ -11,3 +11,9 @@ export function isoWeek(date) {
   const yearStart = new Date(Date.UTC(day.getUTCFullYear(), 0, 1))
   return Math.ceil(((day - yearStart) / 86400000 + 1) / 7)
 }
+
+// "Due Tue 15 Dec": a chore has to be done before dueAt (a LocalDateTime string from the backend)
+export function formatDue(dueAt) {
+  const date = new Date(dueAt)
+  return `Due ${date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')}`
+}

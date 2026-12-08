@@ -3,12 +3,15 @@ import Button from '../../components/common/Button'
 import Card from '../../components/common/Card'
 import PageHeader from '../../components/layout/PageHeader'
 import HousematesList from '../../features/housemates/components/HousematesList.jsx'
+import { useCredits } from '../../features/housemates/hooks/useCredits.js'
 import { useHousemates } from '../../features/housemates/hooks/useHousemates.js'
 import { formatLongDate } from '../../utils/formatDate.js'
 import styles from './DashboardPage.module.css'
 
 function DashboardPage({ user, onAddChore }) {
   const { housemates, error } = useHousemates(user.houseId)
+  // One credit per chore done this month; a missed chore earns none
+  const { credits, error: creditsError } = useCredits(user.houseId)
   // Read the date once when the page opens, not on every render
   const [today] = useState(() => new Date())
 
@@ -39,8 +42,10 @@ function DashboardPage({ user, onAddChore }) {
 
       <Card className={styles.housemates}>
         <h2>Housemates</h2>
+        <p className={styles.hint}>Credits for chores done this month. They reset on the 1st.</p>
         {error && <p className="error">{error}</p>}
-        <HousematesList housemates={housemates} currentUserId={user.id} />
+        {creditsError && <p className="error">{creditsError}</p>}
+        <HousematesList housemates={housemates} currentUserId={user.id} credits={credits} />
       </Card>
     </>
   )
