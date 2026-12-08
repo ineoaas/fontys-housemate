@@ -159,4 +159,38 @@
   .effort {
     width: 54px;
   }
+
+  /* Five columns don't fit on a phone, so each row becomes a grid and the buttons get their own line */
+  .table thead tr,
+  .table tbody tr {
+    display: grid;
+    grid-template-columns: 1fr 44px auto 54px;
+    align-items: center;
+  }
+
+  .table tbody tr {
+    height: auto;
+    min-height: 70px;
+  }
+
+  .actions,
+  .empty {
+    grid-column: 1 / -1;
+  }
+
+  .actions {
+    width: auto;
+    padding-top: 0;
+    text-align: left;
+  }
+
+  /* No buttons (chore done, or the header): no empty line either */
+  .actions:empty,
+  .table thead .actions {
+    padding: 0;
+  }
+
+  .buttons {
+    justify-content: flex-start;
+  }
 }
