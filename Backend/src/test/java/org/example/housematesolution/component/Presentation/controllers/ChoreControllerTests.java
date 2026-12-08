@@ -1,11 +1,20 @@
 package org.example.housematesolution.component.Presentation.controllers;
 
 import org.example.housematesolution.Business.domain.Chore;
+import org.example.housematesolution.Business.domain.ChoreCompletion;
+import org.example.housematesolution.Business.domain.ChorePeriod;
+import org.example.housematesolution.Business.domain.ChoreTurn;
 import org.example.housematesolution.Business.domain.House;
 import org.example.housematesolution.Business.domain.User;
+import org.example.housematesolution.Business.domain.rotation.Assignment;
+import org.example.housematesolution.Business.domain.rotation.AssignmentReason;
+import org.example.housematesolution.Business.exceptions.ChoreAlreadyDoneException;
 import org.example.housematesolution.Business.exceptions.ChoreAlreadyExistsException;
 import org.example.housematesolution.Business.exceptions.ChoreNotFoundException;
 import org.example.housematesolution.Business.exceptions.HouseNotFoundException;
+import org.example.housematesolution.Business.exceptions.HousemateNotFoundException;
+import org.example.housematesolution.Business.exceptions.NoSwapCandidateException;
+import org.example.housematesolution.Business.exceptions.NotChoreAssigneeException;
 import org.example.housematesolution.Business.services.ChoreService;
 import org.example.housematesolution.Presentation.controllers.ChoreController;
 import org.junit.jupiter.api.Test;
@@ -214,5 +223,180 @@ class ChoreControllerTests {
                 .andExpect(status().isBadRequest());
 
         verify(choreService, never()).assignChore(any(), any());
+    }
+
+    // ---------- GET /houses/{houseId}/chores/{choreId}/turn ----------
+
+    private static final LocalDateTime PERIOD_START = LocalDateTime.of(2026, 11, 2, 9, 0);
+
+    private final User anna = new User(UUID.randomUUID(), "Anna", "anna@example.com", house, PERIOD_START, null);
+    private final User ben = new User(UUID.randomUUID(), "Ben", "ben@example.com", house, PERIOD_START, null);
+    private final Chore trash = new Chore(UUID.randomUUID(), "trash", 7, 1, PERIOD_START, house);
+
+    @Test
+    void getTurn_choreExists_returns200WithAssigneeReasonPeriodAndStatus() throws Exception {
+        ChoreTurn turn = new ChoreTurn(trash, new ChorePeriod(PERIOD_START, PERIOD_START.plusDays(7)),
+                new Assignment(anna, AssignmentReason.FEWEST_OF_THIS_CHORE, 2), ChoreTurn.Status.OPEN, true);
+        when(choreService.getTurn(house.getId(), trash.getId())).thenReturn(turn);
+
+        mockMvc.perform(get("/houses/{houseId}/chores/{choreId}/turn", house.getId(), trash.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.assignee.id").value(anna.getId().toString()))
+                .andExpect(jsonPath("$.assignee.name").value("Anna"))
+                .andExpect(jsonPath("$.reason").value("FEWEST_OF_THIS_CHORE"))
+                .andExpect(jsonPath("$.assigneeTimesDone").value(2))
+                .andExpect(jsonPath("$.periodStart").value("2026-11-02T09:00:00"))
+                .andExpect(jsonPath("$.dueAt").value("2026-11-09T09:00:00"))
+                .andExpect(jsonPath("$.status").value("OPEN"))
+                .andExpect(jsonPath("$.previousPeriodMissed").value(true));
+    }
+
+    @Test
+    void getTurn_anyChore_doesNotExposeEmail() throws Exception {
+        ChoreTurn turn = new ChoreTurn(trash, new ChorePeriod(PERIOD_START, PERIOD_START.plusDays(7)),
+                new Assignment(anna, AssignmentReason.ONLY_CANDIDATE, 0), ChoreTurn.Status.DONE, false);
+        when(choreService.getTurn(house.getId(), trash.getId())).thenReturn(turn);
+
+        mockMvc.perform(get("/houses/{houseId}/chores/{choreId}/turn", house.getId(), trash.getId()))
+                .andExpect(jsonPath("$.assignee.email").doesNotExist());
+    }
+
+    @Test
+    void getTurn_choreNotFound_returns404() throws Exception {
+        when(choreService.getTurn(house.getId(), trash.getId())).thenThrow(new ChoreNotFoundException(trash.getId()));
+
+        mockMvc.perform(get("/houses/{houseId}/chores/{choreId}/turn", house.getId(), trash.getId()))
+                .andExpect(status().isNotFound());
+    }
+
+    // ---------- POST /houses/{houseId}/chores/{choreId}/completions ----------
+
+    private ResultActions postCompletion(String body) throws Exception {
+        return mockMvc.perform(post("/houses/{houseId}/chores/{choreId}/completions", house.getId(), trash.getId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    @Test
+    void completeChore_housemateCovers_returns201WithAssignedToAndDoneBy() throws Exception {
+        ChoreCompletion completion = new ChoreCompletion(UUID.randomUUID(), PERIOD_START, trash, house, anna, ben);
+        when(choreService.completeChore(house.getId(), trash.getId(), ben.getId())).thenReturn(completion);
+
+        postCompletion("""
+                {"doneById": "%s"}
+                """.formatted(ben.getId()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(completion.getId().toString()))
+                .andExpect(jsonPath("$.choreId").value(trash.getId().toString()))
+                .andExpect(jsonPath("$.completedAt").value("2026-11-02T09:00:00"))
+                .andExpect(jsonPath("$.assignedTo.name").value("Anna"))
+                .andExpect(jsonPath("$.doneBy.name").value("Ben"));
+    }
+
+    @Test
+    void completeChore_noDoneById_returns400WithoutCallingService() throws Exception {
+        postCompletion("{}")
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("doneById: must not be null"));
+
+        verify(choreService, never()).completeChore(any(), any(), any());
+    }
+
+    @Test
+    void completeChore_alreadyDone_returns409WithMessage() throws Exception {
+        when(choreService.completeChore(house.getId(), trash.getId(), anna.getId()))
+                .thenThrow(new ChoreAlreadyDoneException("trash", PERIOD_START.plusDays(7)));
+
+        postCompletion("""
+                {"doneById": "%s"}
+                """.formatted(anna.getId()))
+                .andExpect(status().isConflict())
+                .andExpect(content().string("Chore trash is already done for the period ending 2026-11-09T09:00"));
+    }
+
+    @Test
+    void completeChore_userNotInHouse_returns404() throws Exception {
+        UUID outsiderId = UUID.randomUUID();
+        when(choreService.completeChore(house.getId(), trash.getId(), outsiderId))
+                .thenThrow(new HousemateNotFoundException(outsiderId));
+
+        postCompletion("""
+                {"doneById": "%s"}
+                """.formatted(outsiderId))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void completeChore_choreNotFound_returns404() throws Exception {
+        when(choreService.completeChore(house.getId(), trash.getId(), anna.getId()))
+                .thenThrow(new ChoreNotFoundException(trash.getId()));
+
+        postCompletion("""
+                {"doneById": "%s"}
+                """.formatted(anna.getId()))
+                .andExpect(status().isNotFound());
+    }
+
+    // ---------- POST /houses/{houseId}/chores/{choreId}/swaps ----------
+
+    private ResultActions postSwap(String body) throws Exception {
+        return mockMvc.perform(post("/houses/{houseId}/chores/{choreId}/swaps", house.getId(), trash.getId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    @Test
+    void requestSwap_assigneeAsks_returns201WithNewAssignee() throws Exception {
+        when(choreService.requestSwap(house.getId(), trash.getId(), anna.getId())).thenReturn(ben);
+
+        postSwap("""
+                {"requestedById": "%s"}
+                """.formatted(anna.getId()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(ben.getId().toString()))
+                .andExpect(jsonPath("$.name").value("Ben"))
+                .andExpect(jsonPath("$.email").doesNotExist());
+    }
+
+    @Test
+    void requestSwap_noRequestedById_returns400WithoutCallingService() throws Exception {
+        postSwap("{}")
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("requestedById: must not be null"));
+
+        verify(choreService, never()).requestSwap(any(), any(), any());
+    }
+
+    @Test
+    void requestSwap_notTheAssignee_returns409() throws Exception {
+        when(choreService.requestSwap(house.getId(), trash.getId(), ben.getId()))
+                .thenThrow(new NotChoreAssigneeException("trash"));
+
+        postSwap("""
+                {"requestedById": "%s"}
+                """.formatted(ben.getId()))
+                .andExpect(status().isConflict())
+                .andExpect(content().string("Only the current assignee can ask to swap chore: trash"));
+    }
+
+    @Test
+    void requestSwap_nobodyLeft_returns409() throws Exception {
+        when(choreService.requestSwap(house.getId(), trash.getId(), anna.getId()))
+                .thenThrow(new NoSwapCandidateException("trash"));
+
+        postSwap("""
+                {"requestedById": "%s"}
+                """.formatted(anna.getId()))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void requestSwap_requestedByIdIsNotUuid_returns400WithoutCallingService() throws Exception {
+        postSwap("""
+                {"requestedById": "not-a-uuid"}
+                """)
+                .andExpect(status().isBadRequest());
+
+        verify(choreService, never()).requestSwap(any(), any(), any());
     }
 }

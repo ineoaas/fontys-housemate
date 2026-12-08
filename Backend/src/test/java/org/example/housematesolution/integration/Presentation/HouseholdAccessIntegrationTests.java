@@ -45,6 +45,8 @@ class HouseholdAccessIntegrationTests {
     private String joinCodeB;
     private String dishesOfA;
     private String vacuumOfB;
+    private String annaOfA;
+    private String bobOfB;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -54,6 +56,8 @@ class HouseholdAccessIntegrationTests {
         houseB = JsonPath.read(responseB, "$.houseId");
         joinCodeA = JsonPath.read(responseA, "$.joinCode");
         joinCodeB = JsonPath.read(responseB, "$.joinCode");
+        annaOfA = JsonPath.read(responseA, "$.id");
+        bobOfB = JsonPath.read(responseB, "$.id");
         dishesOfA = createChore(houseA, "Dishes");
         vacuumOfB = createChore(houseB, "Vacuum");
     }
@@ -152,6 +156,104 @@ class HouseholdAccessIntegrationTests {
     void getAssignee_anyChore_doesNotExposeEmail() throws Exception {
         mockMvc.perform(get("/houses/{houseId}/chores/{choreId}/assignee", houseA, dishesOfA))
                 .andExpect(content().string(not(containsString("@example.com"))));
+    }
+
+    // ---------- Chore turn, completions, swaps ----------
+
+    private ResultActions postAs(String path, String houseId, String choreId, String field, String userId) throws Exception {
+        return mockMvc.perform(post("/houses/{houseId}/chores/{choreId}/" + path, houseId, choreId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"%s": "%s"}
+                        """.formatted(field, userId)));
+    }
+
+    @Test
+    void getTurn_ownChore_returnsMemberOfOwnHouse() throws Exception {
+        mockMvc.perform(get("/houses/{houseId}/chores/{choreId}/turn", houseA, dishesOfA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.assignee.name").value("Anna"))
+                .andExpect(jsonPath("$.status").value("OPEN"));
+    }
+
+    @Test
+    void getTurn_choreOfOtherHouse_returns404() throws Exception {
+        mockMvc.perform(get("/houses/{houseId}/chores/{choreId}/turn", houseA, vacuumOfB))
+                .andExpect(status().isNotFound())
+                .andExpect(content().string(not(containsString("Bob"))));
+    }
+
+    // The whole flow through Postgres: completing it makes the turn DONE and earns a credit
+    @Test
+    void completeChore_ownMember_turnIsDoneAndMemberHasACredit() throws Exception {
+        postAs("completions", houseA, dishesOfA, "doneById", annaOfA)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.doneBy.name").value("Anna"));
+
+        mockMvc.perform(get("/houses/{houseId}/chores/{choreId}/turn", houseA, dishesOfA))
+                .andExpect(jsonPath("$.status").value("DONE"));
+        mockMvc.perform(get("/houses/{houseId}/credits", houseA))
+                .andExpect(jsonPath("$[0].credits").value(1));
+    }
+
+    @Test
+    void completeChore_secondTimeInSamePeriod_returns409() throws Exception {
+        postAs("completions", houseA, dishesOfA, "doneById", annaOfA).andExpect(status().isCreated());
+
+        postAs("completions", houseA, dishesOfA, "doneById", annaOfA)
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void completeChore_choreOfOtherHouse_returns404() throws Exception {
+        postAs("completions", houseA, vacuumOfB, "doneById", annaOfA)
+                .andExpect(status().isNotFound());
+    }
+
+    // A user of household B cannot be logged as having done household A's chore
+    @Test
+    void completeChore_userOfOtherHouse_returns404AndLogsNothing() throws Exception {
+        postAs("completions", houseA, dishesOfA, "doneById", bobOfB)
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(get("/houses/{houseId}/chores/{choreId}/turn", houseA, dishesOfA))
+                .andExpect(jsonPath("$.status").value("OPEN"));
+    }
+
+    @Test
+    void requestSwap_choreOfOtherHouse_returns404() throws Exception {
+        postAs("swaps", houseA, vacuumOfB, "requestedById", annaOfA)
+                .andExpect(status().isNotFound());
+    }
+
+    // Anna is the only member of house A, so there is nobody to pass the chore to
+    @Test
+    void requestSwap_onlyMember_returns409() throws Exception {
+        postAs("swaps", houseA, dishesOfA, "requestedById", annaOfA)
+                .andExpect(status().isConflict());
+    }
+
+    // ---------- Credits ----------
+
+    @Test
+    void getCredits_otherHouseHasMembers_returnsOnlyOwnMembers() throws Exception {
+        mockMvc.perform(get("/houses/{houseId}/credits", houseA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].name", containsInAnyOrder("Anna")));
+    }
+
+    @Test
+    void getCredits_otherHouseCompletedChore_doesNotCountForOwnHouse() throws Exception {
+        postAs("completions", houseB, vacuumOfB, "doneById", bobOfB).andExpect(status().isCreated());
+
+        mockMvc.perform(get("/houses/{houseId}/credits", houseA))
+                .andExpect(jsonPath("$[0].credits").value(0));
+    }
+
+    @Test
+    void getCredits_unknownHouse_returns404() throws Exception {
+        mockMvc.perform(get("/houses/{houseId}/credits", UUID.randomUUID()))
+                .andExpect(status().isNotFound());
     }
 
     // ---------- Sessions (log back in) ----------

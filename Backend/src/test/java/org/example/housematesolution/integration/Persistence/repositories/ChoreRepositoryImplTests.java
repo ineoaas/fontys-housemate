@@ -3,6 +3,7 @@ package org.example.housematesolution.integration.Persistence.repositories;
 import jakarta.persistence.EntityManager;
 import org.example.housematesolution.Business.domain.Chore;
 import org.example.housematesolution.Business.domain.ChoreCompletion;
+import org.example.housematesolution.Business.domain.ChoreSwap;
 import org.example.housematesolution.Business.domain.House;
 import org.example.housematesolution.Business.domain.User;
 import org.example.housematesolution.Persistence.entities.ChoreEntity;
@@ -218,5 +219,42 @@ class ChoreRepositoryImplTests {
     @Test
     void findCompletionsByHouseId_houseHasNoCompletions_returnsEmpty() {
         assertThat(choreRepository.findCompletionsByHouseId(house.getId())).isEmpty();
+    }
+
+    // ---------- Swaps ----------
+
+    @Test
+    void saveSwap_newSwap_storesAllFieldsWithGeneratedId() {
+        ChoreSwap saved = choreRepository.saveSwap(new ChoreSwap(null, dishes, alice, MONDAY, TUESDAY));
+        flushAndClear();
+
+        assertThat(saved.getId()).isNotNull();
+        assertThat(choreRepository.findSwaps(dishes.getId(), MONDAY)).singleElement().satisfies(swap -> {
+            assertThat(swap.getId()).isEqualTo(saved.getId());
+            assertThat(swap.getChore().getId()).isEqualTo(dishes.getId());
+            assertThat(swap.getRequestedBy().getId()).isEqualTo(alice.getId());
+            assertThat(swap.getPeriodStart()).isEqualTo(MONDAY);
+            assertThat(swap.getRequestedAt()).isEqualTo(TUESDAY);
+        });
+    }
+
+    // A swap only counts for the period it was asked in
+    @Test
+    void findSwaps_swapInOtherPeriod_returnsOnlySwapsOfThatPeriod() {
+        choreRepository.saveSwap(new ChoreSwap(null, dishes, alice, MONDAY, MONDAY));
+        choreRepository.saveSwap(new ChoreSwap(null, dishes, bob, TUESDAY, TUESDAY));
+        flushAndClear();
+
+        assertThat(choreRepository.findSwaps(dishes.getId(), TUESDAY))
+                .singleElement()
+                .satisfies(swap -> assertThat(swap.getRequestedBy().getId()).isEqualTo(bob.getId()));
+    }
+
+    @Test
+    void findSwaps_otherChoreHasSwaps_returnsOnlyThatChoresSwaps() {
+        choreRepository.saveSwap(new ChoreSwap(null, trash, alice, MONDAY, MONDAY));
+        flushAndClear();
+
+        assertThat(choreRepository.findSwaps(dishes.getId(), MONDAY)).isEmpty();
     }
 }
