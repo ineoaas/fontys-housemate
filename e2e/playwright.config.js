@@ -3,9 +3,10 @@ import { defineConfig, devices } from '@playwright/test'
 // End-to-end tests for the whole stack: browser -> frontend -> Spring Boot backend -> PostgreSQL.
 // One test per main user flow; everything else is tested lower in the pyramid.
 //
-// Two ways to run (start the backend first, see README):
+// Ways to run (start the backend first, see README):
 //   npm test                                     against the Vite dev server (started automatically)
-//   BASE_URL=http://localhost:8080 npm test      against the Docker Compose stack (what CI does)
+//   npm run test:acc                             against the acceptance stack on 8081 (what CI does)
+//   BASE_URL=http://localhost:8080 npm test      against the dev Docker Compose stack
 //
 // Every run uses desktop Chromium plus a phone-sized viewport, because housemates will use phones.
 // `npm run test:all-browsers` adds Firefox and WebKit (before final delivery).

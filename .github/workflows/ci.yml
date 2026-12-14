@@ -123,7 +123,7 @@ jobs:
           name: integration-test-report
           path: Backend/build/reports/tests/integrationTest
 
-  # 5. Pull requests only: Playwright end-to-end tests on the full Docker Compose stack
+  # 5. Pull requests only: Playwright end-to-end tests on the acceptance stack
   e2e:
     if: github.event_name == 'pull_request'
     needs: [integration, frontend]
@@ -131,12 +131,12 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Start the Docker Compose stack
+      - name: Start the acceptance stack
         working-directory: Backend
         run: |
-          docker compose up -d --build
+          docker compose -f docker-compose.yml -f docker-compose.acceptance.yml up -d --build
           # The app takes a few seconds to start after the database is healthy
-          timeout 180 bash -c 'until curl -s -o /dev/null http://localhost:8080; do sleep 2; done'
+          timeout 180 bash -c 'until curl -s -o /dev/null http://localhost:8081; do sleep 2; done'
 
       - uses: actions/setup-node@v6
         with:
@@ -151,14 +151,12 @@ jobs:
       # Chromium + phone viewport. Firefox and WebKit run before final delivery (npm run test:all-browsers).
       - name: End-to-end tests
         working-directory: e2e
-        env:
-          BASE_URL: http://localhost:8080
-        run: npx playwright test
+        run: npm run test:acc
 
       - name: Backend logs
         if: failure()
         working-directory: Backend
-        run: docker compose logs app
+        run: docker compose -p housemate-acc logs app
 
       - name: Upload Playwright report and traces
         if: failure()
