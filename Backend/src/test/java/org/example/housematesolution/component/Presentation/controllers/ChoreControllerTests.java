@@ -17,6 +17,7 @@ import org.example.housematesolution.Business.exceptions.NoSwapCandidateExceptio
 import org.example.housematesolution.Business.exceptions.NotChoreAssigneeException;
 import org.example.housematesolution.Business.services.ChoreService;
 import org.example.housematesolution.Presentation.controllers.ChoreController;
+import org.example.housematesolution.Presentation.websocket.ChoreNotifier;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -53,6 +54,9 @@ class ChoreControllerTests {
 
     @MockitoBean
     private ChoreService choreService;
+
+    @MockitoBean
+    private ChoreNotifier choreNotifier;
 
     private final House house = new House(UUID.randomUUID(), "Student House", "ABC123");
 
@@ -291,6 +295,8 @@ class ChoreControllerTests {
                 .andExpect(jsonPath("$.completedAt").value("2026-11-02T09:00:00"))
                 .andExpect(jsonPath("$.assignedTo.name").value("Anna"))
                 .andExpect(jsonPath("$.doneBy.name").value("Ben"));
+
+        verify(choreNotifier).choresChanged(house.getId());
     }
 
     @Test
@@ -312,6 +318,8 @@ class ChoreControllerTests {
                 """.formatted(anna.getId()))
                 .andExpect(status().isConflict())
                 .andExpect(content().string("Chore trash is already done for the period ending 2026-11-09T09:00"));
+
+        verify(choreNotifier, never()).choresChanged(any());
     }
 
     @Test
@@ -356,6 +364,8 @@ class ChoreControllerTests {
                 .andExpect(jsonPath("$.id").value(ben.getId().toString()))
                 .andExpect(jsonPath("$.name").value("Ben"))
                 .andExpect(jsonPath("$.email").doesNotExist());
+
+        verify(choreNotifier).choresChanged(house.getId());
     }
 
     @Test
@@ -377,6 +387,8 @@ class ChoreControllerTests {
                 """.formatted(ben.getId()))
                 .andExpect(status().isConflict())
                 .andExpect(content().string("Only the current assignee can ask to swap chore: trash"));
+
+        verify(choreNotifier, never()).choresChanged(any());
     }
 
     @Test

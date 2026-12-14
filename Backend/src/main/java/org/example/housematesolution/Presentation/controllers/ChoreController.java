@@ -12,6 +12,7 @@ import org.example.housematesolution.Presentation.dtos.CompleteChoreRequest;
 import org.example.housematesolution.Presentation.dtos.CreateChoreRequest;
 import org.example.housematesolution.Presentation.dtos.HousemateResponse;
 import org.example.housematesolution.Presentation.dtos.RequestSwapRequest;
+import org.example.housematesolution.Presentation.websocket.ChoreNotifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,9 +25,11 @@ import java.util.UUID;
 public class ChoreController {
 
     private final ChoreService choreService;
+    private final ChoreNotifier choreNotifier;
 
-    public ChoreController(ChoreService choreService) {
+    public ChoreController(ChoreService choreService, ChoreNotifier choreNotifier) {
         this.choreService = choreService;
+        this.choreNotifier = choreNotifier;
     }
 
     @PostMapping
@@ -68,6 +71,8 @@ public class ChoreController {
     public ChoreCompletionResponse completeChore(@PathVariable UUID houseId, @PathVariable UUID choreId,
                                                  @Valid @RequestBody CompleteChoreRequest request) {
         ChoreCompletion completion = choreService.completeChore(houseId, choreId, request.doneById());
+        // After the service, so the change is saved first
+        choreNotifier.choresChanged(houseId);
         return ChoreCompletionResponse.fromDomain(completion);
     }
 
@@ -77,6 +82,7 @@ public class ChoreController {
     public HousemateResponse requestSwap(@PathVariable UUID houseId, @PathVariable UUID choreId,
                                          @Valid @RequestBody RequestSwapRequest request) {
         User newAssignee = choreService.requestSwap(houseId, choreId, request.requestedById());
+        choreNotifier.choresChanged(houseId);
         return HousemateResponse.fromDomain(newAssignee);
     }
 }
