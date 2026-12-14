@@ -5,6 +5,7 @@ import PageHeader from '../../components/layout/PageHeader'
 import ChoreTable from '../../features/chores/components/ChoreTable.jsx'
 import CreateChoreForm from '../../features/chores/components/CreateChoreForm.jsx'
 import { useChoreActions } from '../../features/chores/hooks/useChoreActions.js'
+import { useChoreUpdates } from '../../features/chores/hooks/useChoreUpdates.js'
 import { useChores } from '../../features/chores/hooks/useChores.js'
 import { useHousemates } from '../../features/housemates/hooks/useHousemates.js'
 import { isoWeek } from '../../utils/formatDate.js'
@@ -17,6 +18,8 @@ function ChoresPage({ user, initialFormOpen = false }) {
   const reload = () => setReloadKey((key) => key + 1)
   const { chores, error } = useChores(user.houseId, reloadKey)
   const { markDone, swap, busyChoreId, error: actionError } = useChoreActions(user, reload)
+  // Reload when a housemate changes a chore
+  useChoreUpdates(user.houseId, reload)
   const { housemates } = useHousemates(user.houseId)
   // Read the date once when the page opens, not on every render
   const [today] = useState(() => new Date())

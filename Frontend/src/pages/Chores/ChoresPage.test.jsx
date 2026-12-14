@@ -2,6 +2,8 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { choreTopicOf } from '../../features/chores/hooks/useChoreUpdates.js'
+import { FakeStompClient } from '../../test/FakeStompClient.js'
 import { server } from '../../test/server.js'
 import ChoresPage from './ChoresPage.jsx'
 
@@ -282,6 +284,24 @@ describe('ChoresPage', () => {
     expect(await within(dishes).findByText('Justin')).toBeInTheDocument()
     expect(within(dishes).getByText('Took over after a swap')).toBeInTheDocument()
     expect(requests.swaps).toEqual([{ requestedById: 'u1' }])
+  })
+
+  it('housemateSwapsOnTheirPhone_ourHouseTopicSaysChanged_reloadsWithoutRefresh', async () => {
+    let assignee = INCI
+    server.use(
+      http.get('/houses/:houseId/chores', () => HttpResponse.json([{ id: CHORE_1, name: 'dishes', intervalDays: 1, effort: 2 }])),
+      http.get('/houses/:houseId/chores/:choreId/turn', () => HttpResponse.json(turnOf(assignee))),
+    )
+    render(<ChoresPage user={user} />)
+    FakeStompClient.latest().connect()
+    const dishes = await screen.findByRole('row', { name: /dishes/ })
+    expect(await within(dishes).findByText('You')).toBeInTheDocument()
+
+    // Swapped on another device
+    assignee = JUSTIN
+    FakeStompClient.latest().receive(choreTopicOf(user.houseId), 'changed')
+
+    expect(await within(dishes).findByText('Justin')).toBeInTheDocument()
   })
 
   it('markDone_backendRejects_showsMessageAndKeepsChoreOpen', async () => {
