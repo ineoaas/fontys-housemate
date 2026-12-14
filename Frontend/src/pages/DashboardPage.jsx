@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import Button from '../../components/common/Button'
-import Card from '../../components/common/Card'
-import PageHeader from '../../components/layout/PageHeader'
-import HousematesList from '../../features/housemates/components/HousematesList.jsx'
-import { useCredits } from '../../features/housemates/hooks/useCredits.js'
-import { useHousemates } from '../../features/housemates/hooks/useHousemates.js'
-import { formatLongDate } from '../../utils/formatDate.js'
+import Button from '../components/common/Button.jsx'
+import Card from '../components/common/Card.jsx'
+import PageHeader from '../components/layout/PageHeader.jsx'
+import HousematesList from '../features/housemates/components/HousematesList.jsx'
+import { useCredits } from '../features/housemates/hooks/useCredits.js'
+import { useHousemates } from '../features/housemates/hooks/useHousemates.js'
+import { formatLongDate } from '../utils/formatDate.js'
 import styles from './DashboardPage.module.css'
 
 function DashboardPage({ user, onAddChore }) {

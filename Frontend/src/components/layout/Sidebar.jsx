@@ -1,9 +1,9 @@
-import Avatar from '../../common/Avatar'
-import Button from '../../common/Button'
-import dashboardIcon from '../../../assets/icons/nav-dashboard.svg'
-import dashboardIconActive from '../../../assets/icons/nav-dashboard-active.svg'
-import choresIcon from '../../../assets/icons/nav-chores.svg'
-import choresIconActive from '../../../assets/icons/nav-chores-active.svg'
+import Avatar from '../common/Avatar.jsx'
+import Button from '../common/Button.jsx'
+import dashboardIcon from '../../assets/icons/nav-dashboard.svg'
+import dashboardIconActive from '../../assets/icons/nav-dashboard-active.svg'
+import choresIcon from '../../assets/icons/nav-chores.svg'
+import choresIconActive from '../../assets/icons/nav-chores-active.svg'
 import styles from './Sidebar.module.css'
 
 const PAGES = [

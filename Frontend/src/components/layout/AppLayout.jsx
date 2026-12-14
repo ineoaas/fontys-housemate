@@ -1,4 +1,4 @@
-import Sidebar from '../Sidebar'
+import Sidebar from './Sidebar.jsx'
 import styles from './AppLayout.module.css'
 
 // Sidebar on the left, the current page on the right

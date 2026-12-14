@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import AppLayout from './components/layout/AppLayout'
+import AppLayout from './components/layout/AppLayout.jsx'
 import { useCurrentUser } from './features/auth/hooks/useCurrentUser.js'
-import ChoresPage from './pages/Chores/ChoresPage.jsx'
-import DashboardPage from './pages/Dashboard/DashboardPage.jsx'
-import HomePage from './pages/Home/HomePage.jsx'
+import ChoresPage from './pages/ChoresPage.jsx'
+import DashboardPage from './pages/DashboardPage.jsx'
+import HomePage from './pages/HomePage.jsx'
 
 function App() {
   const { user, logIn, logOut } = useCurrentUser()

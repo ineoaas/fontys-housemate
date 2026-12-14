@@ -1,4 +1,4 @@
-import { initial } from '../../../utils/initials.js'
+import { initial } from '../../utils/initials.js'
 import styles from './Avatar.module.css'
 
 // Coloured circle with the person's first letter. color: 'you' | 2 | 3 | 4

@@ -1,6 +1,6 @@
-import CreateHouseForm from '../../features/house/components/CreateHouseForm.jsx'
-import JoinHouseForm from '../../features/house/components/JoinHouseForm.jsx'
-import LoginForm from '../../features/auth/components/LoginForm.jsx'
+import CreateHouseForm from '../features/house/components/CreateHouseForm.jsx'
+import JoinHouseForm from '../features/house/components/JoinHouseForm.jsx'
+import LoginForm from '../features/auth/components/LoginForm.jsx'
 import styles from './HomePage.module.css'
 
 function HomePage({ onSuccess }) {

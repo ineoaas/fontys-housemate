@@ -1,4 +1,4 @@
-import Avatar from '../../../components/common/Avatar'
+import Avatar from '../../../components/common/Avatar.jsx'
 import { personColor } from '../../../utils/personColor.js'
 import styles from './HousematesList.module.css'
 

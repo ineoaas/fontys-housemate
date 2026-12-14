@@ -1,6 +1,6 @@
-import effort1 from '../../../assets/icons/effort-1.svg'
-import effort2 from '../../../assets/icons/effort-2.svg'
-import effort3 from '../../../assets/icons/effort-3.svg'
+import effort1 from '../../assets/icons/effort-1.svg'
+import effort2 from '../../assets/icons/effort-2.svg'
+import effort3 from '../../assets/icons/effort-3.svg'
 import styles from './EffortDots.module.css'
 
 const IMAGES = { 1: effort1, 2: effort2, 3: effort3 }

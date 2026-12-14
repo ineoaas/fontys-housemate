@@ -2,9 +2,9 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { choreTopicOf } from '../../features/chores/hooks/useChoreUpdates.js'
-import { FakeStompClient } from '../../test/FakeStompClient.js'
-import { server } from '../../test/server.js'
+import { choreTopicOf } from '../features/chores/hooks/useChoreUpdates.js'
+import { FakeStompClient } from '../test/FakeStompClient.js'
+import { server } from '../test/server.js'
 import ChoresPage from './ChoresPage.jsx'
 
 // Chore ids must be UUIDs: the frontend refuses to put anything else in a URL
