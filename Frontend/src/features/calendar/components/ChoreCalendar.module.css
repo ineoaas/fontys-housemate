@@ -1,0 +1,178 @@
+.calendar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Mon to Sun above the grid, in the eyebrow style */
+.weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 1.3px;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.weekdays span {
+  padding: 0 8px;
+}
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 112px;
+  padding: 8px;
+  border-radius: var(--radius-row);
+  background: var(--color-paper);
+}
+
+.date {
+  display: flex;
+}
+
+.dayNumber {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+/* Today: the day number in an ink circle */
+.today .dayNumber {
+  border-radius: var(--radius-pill);
+  background: var(--color-ink);
+  color: var(--color-card);
+}
+
+.today {
+  outline: var(--border);
+  outline-offset: -2px;
+}
+
+/* Read by screen readers on wide screens, shown on phones */
+.dayLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.entries {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* One chip per chore, like the pills in the chore table */
+.entry {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 4px 8px;
+  border: var(--border);
+  border-radius: 12px;
+  font-size: 12px;
+}
+
+.entryText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* block, because ::first-letter doesn't apply to inline elements */
+.choreName {
+  display: block;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.choreName::first-letter {
+  text-transform: uppercase;
+}
+
+.detail {
+  overflow-wrap: anywhere;
+}
+
+.done {
+  background: var(--color-done-bg);
+  color: var(--color-done-fg);
+}
+
+.due {
+  background: var(--color-sand);
+}
+
+.mine {
+  background: var(--color-person-you);
+}
+
+.upcoming {
+  border-style: dashed;
+  background: var(--color-card);
+  color: var(--color-muted);
+}
+
+.nothing {
+  color: var(--color-muted);
+  font-size: 15px;
+}
+
+/* Phones: seven columns don't fit, so it becomes a list of the days that have something on */
+@media (max-width: 760px) {
+  .weekdays {
+    display: none;
+  }
+
+  .days {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .day {
+    min-height: 0;
+    padding: 12px;
+  }
+
+  .empty:not(.today) {
+    display: none;
+  }
+
+  .dayNumber {
+    display: none;
+  }
+
+  .dayLabel {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    font-weight: 700;
+    font-size: 15px;
+  }
+
+  .entry {
+    font-size: 14px;
+  }
+}

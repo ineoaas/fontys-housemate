@@ -4,11 +4,14 @@ import dashboardIcon from '../../assets/icons/nav-dashboard.svg'
 import dashboardIconActive from '../../assets/icons/nav-dashboard-active.svg'
 import choresIcon from '../../assets/icons/nav-chores.svg'
 import choresIconActive from '../../assets/icons/nav-chores-active.svg'
+import calendarIcon from '../../assets/icons/nav-calendar.svg'
+import calendarIconActive from '../../assets/icons/nav-calendar-active.svg'
 import styles from './Sidebar.module.css'
 
 const PAGES = [
   { id: 'dashboard', label: 'Dashboard', icon: dashboardIcon, activeIcon: dashboardIconActive },
   { id: 'chores', label: 'Chores', icon: choresIcon, activeIcon: choresIconActive },
+  { id: 'calendar', label: 'Calendar', icon: calendarIcon, activeIcon: calendarIconActive },
 ]
 
 function Sidebar({ user, currentPage, onNavigate, onLogOut }) {

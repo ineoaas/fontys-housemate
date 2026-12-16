@@ -134,9 +134,15 @@
     flex: 1;
   }
 
+  /* Icon above the label, like a tab bar, so three items fit next to each other */
   .navItem {
+    flex-direction: column;
     justify-content: center;
-    padding: 10px 14px;
+    gap: 4px;
+    padding: 8px 6px;
+    border-radius: var(--radius-row);
+    font-size: 14px;
+    text-align: center;
   }
 
   .spacer {

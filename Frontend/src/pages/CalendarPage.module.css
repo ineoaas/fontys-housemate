@@ -1,0 +1,37 @@
+.calendarCard {
+  gap: 16px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Same chip colours as the calendar entries */
+.key {
+  padding: 3px 10px;
+  border: var(--border);
+  border-radius: var(--radius-pill);
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.done {
+  background: var(--color-done-bg);
+  color: var(--color-done-fg);
+}
+
+.due {
+  background: var(--color-sand);
+}
+
+.mine {
+  background: var(--color-person-you);
+}
+
+.upcoming {
+  border-style: dashed;
+  background: var(--color-card);
+  color: var(--color-muted);
+}
