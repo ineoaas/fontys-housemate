@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -31,11 +31,12 @@ const INCI = { id: 'u1', name: 'Inci' }
 const JUSTIN = { id: 'u2', name: 'Justin' }
 
 describe('ChoresPage', () => {
-  // The page also loads housemates (for avatar colours) and the current turn of every chore
+  // The page also loads housemates (for avatar colours), the current turn of every chore and the history
   beforeEach(() => {
     server.use(
       http.get('/houses/:houseId/housemates', () => HttpResponse.json([{ id: 'u1', name: 'Inci' }])),
       http.get('/houses/:houseId/chores/:choreId/turn', () => HttpResponse.json(turnOf({ id: 'u1', name: 'Inci' }))),
+      http.get('/houses/:houseId/chore-completions', () => HttpResponse.json([])),
     )
   })
 
@@ -340,5 +341,177 @@ describe('ChoresPage', () => {
     expect(screen.getByRole('button', { name: 'Mark done' })).toBeDisabled()
     expect(screen.getByRole('button', { name: "Can't do it" })).toBeDisabled()
     finish()
+  })
+
+  // ---------- history ----------
+
+  // History filters put ids in the query string, so these housemates need UUIDs
+  const TOM = { id: '0a1b2c3d-0000-4000-8000-0000000000a1', name: 'Tom' }
+  const LISA = { id: '0a1b2c3d-0000-4000-8000-0000000000a2', name: 'Lisa' }
+
+  // One entry as GET /houses/{h}/chore-completions returns it
+  function completionOf(id, choreId, choreName, completedAt, assignedTo, doneBy) {
+    return { id, choreId, choreName, completedAt, assignedTo, doneBy }
+  }
+
+  const DISHES_BY_LISA_FOR_TOM = completionOf('c1', CHORE_1, 'dishes', '2026-12-14T19:30:00', TOM, LISA)
+  const VACUUM_BY_TOM = completionOf('c2', CHORE_2, 'vacuum', '2026-11-02T09:00:00', TOM, TOM)
+
+  // Filters the fake history like the backend does, and remembers every query it was sent
+  function fakeHistoryBackend(completions) {
+    const queries = []
+    server.use(
+      http.get('/houses/:houseId/housemates', () => HttpResponse.json([TOM, LISA])),
+      http.get('/houses/:houseId/chores', () =>
+        HttpResponse.json([
+          { id: CHORE_1, name: 'dishes', intervalDays: 1, effort: 2 },
+          { id: CHORE_2, name: 'vacuum', intervalDays: 7, effort: 3 },
+        ]),
+      ),
+      http.get('/houses/:houseId/chore-completions', ({ request }) => {
+        const params = new URL(request.url).searchParams
+        queries.push(params.toString())
+        return HttpResponse.json(
+          completions.filter(
+            (completion) =>
+              (!params.get('choreId') || completion.choreId === params.get('choreId')) &&
+              (!params.get('doneById') || completion.doneBy.id === params.get('doneById')),
+          ),
+        )
+      }),
+    )
+    return queries
+  }
+
+  function historyRegion() {
+    return screen.getByRole('region', { name: 'History' })
+  }
+
+  it('history_houseHasCompletions_showsChoreWhoAndWhenNewestFirst', async () => {
+    fakeHistoryBackend([DISHES_BY_LISA_FOR_TOM, VACUUM_BY_TOM])
+
+    render(<ChoresPage user={user} />)
+
+    const table = await within(historyRegion()).findByRole('table', { name: 'Completed chores, newest first' })
+    const rows = within(table).getAllByRole('row').slice(1)
+    expect(rows).toHaveLength(2)
+    expect(within(rows[0]).getByText('dishes')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('Lisa')).toBeInTheDocument()
+    expect(within(rows[0]).getByText('Mon 14 Dec, 19:30')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('vacuum')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('Tom')).toBeInTheDocument()
+    expect(within(rows[1]).getByText('Mon 2 Nov, 09:00')).toBeInTheDocument()
+  })
+
+  it('history_doneByDiffersFromAssignee_showsCoveredForAssignee', async () => {
+    fakeHistoryBackend([DISHES_BY_LISA_FOR_TOM, VACUUM_BY_TOM])
+
+    render(<ChoresPage user={user} />)
+
+    const rows = (await within(historyRegion()).findAllByRole('row')).slice(1)
+    expect(within(rows[0]).getByText('Covered for Tom')).toBeInTheDocument()
+    expect(within(rows[1]).queryByText(/Covered for/)).not.toBeInTheDocument()
+  })
+
+  it('history_noAssignee_showsNoCoveredText', async () => {
+    fakeHistoryBackend([completionOf('c3', CHORE_1, 'dishes', '2026-12-14T19:30:00', null, LISA)])
+
+    render(<ChoresPage user={user} />)
+
+    const table = await within(historyRegion()).findByRole('table')
+    expect(within(table).getByText('Lisa')).toBeInTheDocument()
+    expect(within(table).queryByText(/Covered for/)).not.toBeInTheDocument()
+  })
+
+  it('history_noCompletions_showsEmptyStateWithoutButton', async () => {
+    fakeHistoryBackend([])
+
+    render(<ChoresPage user={user} />)
+
+    expect(await within(historyRegion()).findByText('No completed chores yet')).toBeInTheDocument()
+    expect(within(historyRegion()).getByText('When someone marks a chore as done, it shows up here.')).toBeInTheDocument()
+    expect(within(historyRegion()).queryByRole('button')).not.toBeInTheDocument()
+    expect(within(historyRegion()).queryByRole('table')).not.toBeInTheDocument()
+  })
+
+  it('history_filterByHousemate_sendsDoneByIdAndShowsOnlyTheirChores', async () => {
+    const queries = fakeHistoryBackend([DISHES_BY_LISA_FOR_TOM, VACUUM_BY_TOM])
+    const person = userEvent.setup()
+    render(<ChoresPage user={user} />)
+    await within(historyRegion()).findByText('vacuum')
+
+    await person.selectOptions(await screen.findByRole('combobox', { name: 'Done by' }), 'Lisa')
+
+    await waitFor(() => expect(within(historyRegion()).queryByText('vacuum')).not.toBeInTheDocument())
+    expect(within(historyRegion()).getByText('dishes')).toBeInTheDocument()
+    expect(queries).toContain(`doneById=${LISA.id}`)
+  })
+
+  it('history_filterByHousemateAndChore_sendsBothFilters', async () => {
+    const queries = fakeHistoryBackend([DISHES_BY_LISA_FOR_TOM, VACUUM_BY_TOM])
+    const person = userEvent.setup()
+    render(<ChoresPage user={user} />)
+    await within(historyRegion()).findByText('vacuum')
+
+    await person.selectOptions(await screen.findByRole('combobox', { name: 'Done by' }), 'Tom')
+    await person.selectOptions(screen.getByRole('combobox', { name: 'Chore' }), 'Dishes')
+
+    expect(await within(historyRegion()).findByText('No completed chores match these filters')).toBeInTheDocument()
+    expect(queries).toContain(`choreId=${CHORE_1}&doneById=${TOM.id}`)
+  })
+
+  it('history_filtersReset_offersAllHousematesAndAllChores', async () => {
+    fakeHistoryBackend([])
+
+    render(<ChoresPage user={user} />)
+
+    const doneBy = await screen.findByRole('combobox', { name: 'Done by' })
+    expect(doneBy).toHaveDisplayValue('All housemates')
+    expect(screen.getByRole('combobox', { name: 'Chore' })).toHaveDisplayValue('All chores')
+    expect(await within(doneBy).findByRole('option', { name: 'Lisa' })).toBeInTheDocument()
+  })
+
+  it('history_backendFails_showsErrorMessage', async () => {
+    server.use(
+      http.get('/houses/:houseId/chores', () => HttpResponse.json([])),
+      http.get('/houses/:houseId/chore-completions', () => new HttpResponse('Something broke', { status: 500 })),
+    )
+
+    render(<ChoresPage user={user} />)
+
+    expect(await within(historyRegion()).findByText('Something broke')).toBeInTheDocument()
+  })
+
+  // A tampered housemate id is refused before any request goes out
+  it('history_filterIdIsNotUuid_neverSendsItAndShowsError', async () => {
+    const queries = fakeHistoryBackend([])
+    server.use(http.get('/houses/:houseId/housemates', () => HttpResponse.json([{ id: '../../admin', name: 'Mallory' }])))
+    const person = userEvent.setup()
+    render(<ChoresPage user={user} />)
+    await within(historyRegion()).findByText('No completed chores yet')
+
+    await person.selectOptions(screen.getByRole('combobox', { name: 'Done by' }), 'Mallory')
+
+    expect(await within(historyRegion()).findByText('../../admin is not a valid housemate ID')).toBeInTheDocument()
+    expect(queries.every((query) => !query.includes('admin'))).toBe(true)
+  })
+
+  it('history_choreMarkedDone_reloadsHistory', async () => {
+    const completions = []
+    fakeChoreBackend(INCI)
+    server.use(
+      http.get('/houses/:houseId/chore-completions', () => HttpResponse.json(completions)),
+      http.post('/houses/:houseId/chores/:choreId/completions', () => {
+        completions.push(completionOf('c9', CHORE_1, 'dishes', '2026-12-14T19:30:00', INCI, INCI))
+        return HttpResponse.json({}, { status: 201 })
+      }),
+    )
+    const person = userEvent.setup()
+    render(<ChoresPage user={user} />)
+    await within(historyRegion()).findByText('No completed chores yet')
+
+    await person.click(await screen.findByRole('button', { name: 'Mark done' }))
+
+    expect(await within(historyRegion()).findByText('Mon 14 Dec, 19:30')).toBeInTheDocument()
   })
 })

@@ -12,6 +12,16 @@ export function createChore(houseId, name, intervalDays, effort) {
   return post(houseUrl(houseId, 'chores'), { name, intervalDays, effort })
 }
 
+// Completed chores, newest first: [{ id, choreId, choreName, completedAt, assignedTo, doneBy }].
+// Both filters are optional; each id is checked by uuidSegment before it goes in the query string.
+export function getChoreHistory(houseId, { choreId, doneById } = {}) {
+  const query = new URLSearchParams()
+  if (choreId) query.set('choreId', uuidSegment(choreId, 'chore'))
+  if (doneById) query.set('doneById', uuidSegment(doneById, 'housemate'))
+  const search = query.toString()
+  return get(houseUrl(houseId, search ? `chore-completions?${search}` : 'chore-completions'))
+}
+
 // The chore's current period: { assignee: { id, name }, reason, assigneeTimesDone, periodStart, dueAt,
 // status: 'OPEN' | 'DONE', previousPeriodMissed }.
 // async, so an invalid chore id becomes a rejected promise (one "Unknown" row) instead of a throw that stops the whole list

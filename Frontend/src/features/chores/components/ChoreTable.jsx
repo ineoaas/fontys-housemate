@@ -4,16 +4,13 @@ import EffortDots from '../../../components/common/EffortDots.jsx'
 import { formatAssignmentReason } from '../../../utils/formatAssignmentReason.js'
 import { formatDue } from '../../../utils/formatDate.js'
 import { formatInterval } from '../../../utils/formatInterval.js'
-import { personColor } from '../../../utils/personColor.js'
+import { housemateColor } from '../../../utils/personColor.js'
 import styles from './ChoreTable.module.css'
 
 // housemates is only used to give each person the same avatar colour as on the dashboard.
 // onMarkDone is used both by the assignee and by a housemate covering for them; onSwap only by the assignee.
 function ChoreTable({ chores, housemates = [], currentUserId, onMarkDone, onSwap, busyChoreId = null }) {
-  function colorOf(person) {
-    const index = housemates.findIndex((housemate) => housemate.id === person.id)
-    return personColor(person.id, currentUserId, Math.max(index, 0))
-  }
+  const colorOf = (person) => housemateColor(person, housemates, currentUserId)
 
   return (
     <table className={styles.table}>

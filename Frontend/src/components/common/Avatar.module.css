@@ -9,6 +9,13 @@
   color: var(--color-ink);
 }
 
+.size20 {
+  width: 20px;
+  height: 20px;
+  border-width: 1.5px;
+  font-size: 10px;
+}
+
 .size32 {
   width: 32px;
   height: 32px;
