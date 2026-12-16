@@ -387,6 +387,12 @@ describe('ChoresPage', () => {
     return screen.getByRole('region', { name: 'History' })
   }
 
+  // Waits for the option first, because the housemates and chores load after the select is shown
+  async function chooseOption(person, filter, optionName) {
+    await screen.findByRole('option', { name: optionName })
+    await person.selectOptions(screen.getByRole('combobox', { name: filter }), optionName)
+  }
+
   it('history_houseHasCompletions_showsChoreWhoAndWhenNewestFirst', async () => {
     fakeHistoryBackend([DISHES_BY_LISA_FOR_TOM, VACUUM_BY_TOM])
 
@@ -440,7 +446,7 @@ describe('ChoresPage', () => {
     render(<ChoresPage user={user} />)
     await within(historyRegion()).findByText('vacuum')
 
-    await person.selectOptions(await screen.findByRole('combobox', { name: 'Done by' }), 'Lisa')
+    await chooseOption(person, 'Done by', 'Lisa')
 
     await waitFor(() => expect(within(historyRegion()).queryByText('vacuum')).not.toBeInTheDocument())
     expect(within(historyRegion()).getByText('dishes')).toBeInTheDocument()
@@ -453,8 +459,8 @@ describe('ChoresPage', () => {
     render(<ChoresPage user={user} />)
     await within(historyRegion()).findByText('vacuum')
 
-    await person.selectOptions(await screen.findByRole('combobox', { name: 'Done by' }), 'Tom')
-    await person.selectOptions(screen.getByRole('combobox', { name: 'Chore' }), 'Dishes')
+    await chooseOption(person, 'Done by', 'Tom')
+    await chooseOption(person, 'Chore', 'Dishes')
 
     expect(await within(historyRegion()).findByText('No completed chores match these filters')).toBeInTheDocument()
     expect(queries).toContain(`choreId=${CHORE_1}&doneById=${TOM.id}`)
@@ -490,7 +496,7 @@ describe('ChoresPage', () => {
     render(<ChoresPage user={user} />)
     await within(historyRegion()).findByText('No completed chores yet')
 
-    await person.selectOptions(screen.getByRole('combobox', { name: 'Done by' }), 'Mallory')
+    await chooseOption(person, 'Done by', 'Mallory')
 
     expect(await within(historyRegion()).findByText('../../admin is not a valid housemate ID')).toBeInTheDocument()
     expect(queries.every((query) => !query.includes('admin'))).toBe(true)
