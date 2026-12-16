@@ -834,4 +834,55 @@ class ChoreServiceTests {
 
         verify(choreRepository, never()).findCompletionsByHouseId(any(UUID.class));
     }
+
+    // ---------- getChoreHistory ----------
+
+    private ChoreCompletion historyEntry(User assignedTo, User doneBy) {
+        Chore dishes = new Chore(UUID.randomUUID(), "dishes", 1, 1, NOW, house);
+        return new ChoreCompletion(UUID.randomUUID(), NOW, dishes, house, assignedTo, doneBy);
+    }
+
+    @Test
+    void getChoreHistory_houseHasCompletions_returnsThemAsTheRepositoryOrdersThem() {
+        User tom = new User(UUID.randomUUID(), "Tom", "tom@example.com", house);
+        User lisa = new User(UUID.randomUUID(), "Lisa", "lisa@example.com", house);
+        List<ChoreCompletion> newestFirst = List.of(historyEntry(tom, lisa), historyEntry(tom, tom));
+        when(houseRepository.existsById(house.getId())).thenReturn(true);
+        when(choreRepository.findCompletionHistory(house.getId(), null, null)).thenReturn(newestFirst);
+
+        List<ChoreCompletion> history = choreService.getChoreHistory(house.getId(), null, null);
+
+        assertThat(history).containsExactlyElementsOf(newestFirst);
+    }
+
+    @Test
+    void getChoreHistory_withFilters_passesBothFiltersToTheRepository() {
+        UUID choreId = UUID.randomUUID();
+        UUID doneById = UUID.randomUUID();
+        when(houseRepository.existsById(house.getId())).thenReturn(true);
+
+        choreService.getChoreHistory(house.getId(), choreId, doneById);
+
+        verify(choreRepository).findCompletionHistory(house.getId(), choreId, doneById);
+    }
+
+    @Test
+    void getChoreHistory_noCompletions_returnsEmptyList() {
+        when(houseRepository.existsById(house.getId())).thenReturn(true);
+        when(choreRepository.findCompletionHistory(house.getId(), null, null)).thenReturn(List.of());
+
+        List<ChoreCompletion> history = choreService.getChoreHistory(house.getId(), null, null);
+
+        assertThat(history).isEmpty();
+    }
+
+    @Test
+    void getChoreHistory_houseDoesNotExist_throwsWithoutReadingTheLog() {
+        when(houseRepository.existsById(house.getId())).thenReturn(false);
+
+        assertThatThrownBy(() -> choreService.getChoreHistory(house.getId(), null, null))
+                .isInstanceOf(HouseNotFoundException.class);
+
+        verify(choreRepository, never()).findCompletionHistory(any(), any(), any());
+    }
 }

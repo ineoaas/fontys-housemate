@@ -19,6 +19,8 @@ public interface ChoreRepository {
     List<ChoreCompletion> findCompletionsByChoreId(UUID choreId);
     // Oldest first
     List<ChoreCompletion> findCompletionsByHouseId(UUID houseId);
+    // Newest first, for the history; a null filter means any chore or any housemate
+    List<ChoreCompletion> findCompletionHistory(UUID houseId, UUID choreId, UUID doneById);
     ChoreCompletion saveCompletion(ChoreCompletion choreCompletion);
 
     boolean existsByHouseIdAndName(UUID houseId, String name);

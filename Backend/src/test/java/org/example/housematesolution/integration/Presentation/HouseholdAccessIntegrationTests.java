@@ -233,6 +233,39 @@ class HouseholdAccessIntegrationTests {
                 .andExpect(status().isConflict());
     }
 
+    // ---------- Chore history ----------
+
+    @Test
+    void getChoreHistory_ownCompletion_returnsItWithChoreNameAndWhoDidIt() throws Exception {
+        postAs("completions", houseA, dishesOfA, "doneById", annaOfA).andExpect(status().isCreated());
+
+        mockMvc.perform(get("/houses/{houseId}/chore-completions", houseA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].choreName", containsInAnyOrder("dishes")))
+                .andExpect(jsonPath("$[0].doneBy.name").value("Anna"))
+                .andExpect(content().string(not(containsString("@example.com"))));
+    }
+
+    // House A cannot see house B's history, not even by filtering on B's chore or housemate
+    @Test
+    void getChoreHistory_otherHouseCompletedChore_isNeverVisibleToOwnHouse() throws Exception {
+        postAs("completions", houseB, vacuumOfB, "doneById", bobOfB).andExpect(status().isCreated());
+
+        mockMvc.perform(get("/houses/{houseId}/chore-completions", houseA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(get("/houses/{houseId}/chore-completions", houseA).param("choreId", vacuumOfB))
+                .andExpect(jsonPath("$.length()").value(0));
+        mockMvc.perform(get("/houses/{houseId}/chore-completions", houseA).param("doneById", bobOfB))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void getChoreHistory_unknownHouse_returns404() throws Exception {
+        mockMvc.perform(get("/houses/{houseId}/chore-completions", UUID.randomUUID()))
+                .andExpect(status().isNotFound());
+    }
+
     // ---------- Credits ----------
 
     @Test

@@ -143,6 +143,15 @@ public class ChoreService {
                 .toList();
     }
 
+    // Completed chores of the house, newest first. Both filters are optional and can be combined.
+    public List<ChoreCompletion> getChoreHistory(UUID houseId, UUID choreId, UUID doneById) {
+        if (!houseRepository.existsById(houseId)) {
+            throw new HouseNotFoundException(houseId);
+        }
+        // The query always limits to this house, so another house's chore or housemate id just finds nothing
+        return choreRepository.findCompletionHistory(houseId, choreId, doneById);
+    }
+
     private ChoreTurn currentTurn(Chore chore, LocalDateTime now) {
         UUID houseId = chore.getHouse().getId();
         ChorePeriod period = ChorePeriod.current(chore, now);

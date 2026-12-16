@@ -1,6 +1,3 @@
-# Build from the repository root, because the image needs both Frontend and Backend:
-#   docker build -f Backend/Dockerfile .
-
 # Stage 1: build the React frontend into static files
 FROM node:24-alpine AS frontend
 WORKDIR /frontend
@@ -10,9 +7,6 @@ COPY Frontend ./
 RUN npm run build
 
 # Stage 2: build the jar (needs the full JDK)
-# The Gradle image already has Gradle installed, so the build doesn't depend on downloading it
-# from services.gradle.org (which timed out on GitHub). Keep the version the same as in
-# gradle/wrapper/gradle-wrapper.properties.
 FROM gradle:9.7.1-jdk21 AS build
 WORKDIR /app
 COPY Backend/settings.gradle Backend/build.gradle ./

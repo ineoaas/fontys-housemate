@@ -9,6 +9,8 @@ import org.example.housematesolution.Persistence.entities.ChoreCompletionEntity;
 import org.example.housematesolution.Persistence.entities.ChoreEntity;
 import org.example.housematesolution.Persistence.entities.ChoreSwapEntity;
 
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
@@ -77,6 +79,25 @@ public class ChoreRepositoryImpl implements ChoreRepository {
 
         List<ChoreCompletion> completions = new ArrayList<>();
         for (ChoreCompletionEntity completionEntity : completionEntities) {
+            completions.add(completionEntity.toDomain());
+        }
+        return completions;
+    }
+
+    // A filter that is null adds no condition, so Postgres never has to guess the type of a null parameter
+    @Override
+    public List<ChoreCompletion> findCompletionHistory(UUID houseId, UUID choreId, UUID doneById) {
+        Specification<ChoreCompletionEntity> spec =
+                (root, query, cb) -> cb.equal(root.get("house").get("id"), houseId);
+        if (choreId != null) {
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("chore").get("id"), choreId));
+        }
+        if (doneById != null) {
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("doneBy").get("id"), doneById));
+        }
+
+        List<ChoreCompletion> completions = new ArrayList<>();
+        for (ChoreCompletionEntity completionEntity : completionJpa.findAll(spec, Sort.by(Sort.Direction.DESC, "completedAt"))) {
             completions.add(completionEntity.toDomain());
         }
         return completions;
