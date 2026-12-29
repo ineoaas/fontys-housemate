@@ -40,7 +40,7 @@ export function useTopicUpdates(topic, onChange) {
     client.activate()
 
     return () => {
-      client.deactivate()
+      void client.deactivate()
     }
   }, [topic])
 }
