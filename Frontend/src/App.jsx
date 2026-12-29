@@ -4,6 +4,7 @@ import { useCurrentUser } from './features/auth/hooks/useCurrentUser.js'
 import CalendarPage from './pages/CalendarPage.jsx'
 import ChoresPage from './pages/ChoresPage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
+import ExpensesPage from './pages/ExpensesPage.jsx'
 import HomePage from './pages/HomePage.jsx'
 
 function App() {
@@ -35,6 +36,7 @@ function App() {
       {page === 'dashboard' && <DashboardPage user={user} onAddChore={handleAddChore} />}
       {page === 'chores' && <ChoresPage user={user} initialFormOpen={choreFormOpen} />}
       {page === 'calendar' && <CalendarPage user={user} />}
+      {page === 'expenses' && <ExpensesPage user={user} />}
     </AppLayout>
   )
 }

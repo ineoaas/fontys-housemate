@@ -19,6 +19,10 @@
   letter-spacing: -0.96px;
 }
 
+.description {
+  color: var(--color-muted);
+}
+
 .actions {
   display: flex;
   gap: 12px;

@@ -1,0 +1,14 @@
+/* 44px high, so it is easy to tap on a phone */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--color-card);
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+}

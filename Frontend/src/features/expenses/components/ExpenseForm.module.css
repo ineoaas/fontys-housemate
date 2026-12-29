@@ -1,0 +1,36 @@
+/* A paper receipt: straight sides and a zigzag bottom edge instead of a bottom border */
+.receipt {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-bottom: 14px;
+  padding: 24px 24px 16px;
+  border: var(--border);
+  border-bottom: 0;
+  border-radius: var(--radius-row) var(--radius-row) 0 0;
+  background: var(--color-card);
+}
+
+.receipt::after {
+  position: absolute;
+  top: 100%;
+  right: -2px;
+  left: -2px;
+  height: 14px;
+  background: url('../../../assets/icons/receipt-edge.svg') left top / 24px 14px round no-repeat;
+  content: '';
+}
+
+.receipt h2 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 22px;
+  letter-spacing: -0.44px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}

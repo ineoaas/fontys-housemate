@@ -1,0 +1,26 @@
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Same look as the FormField label */
+.label {
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 1.3px;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.invalid {
+  border-radius: var(--radius-row);
+  outline: 2px solid var(--color-money-out);
+  outline-offset: 4px;
+}
