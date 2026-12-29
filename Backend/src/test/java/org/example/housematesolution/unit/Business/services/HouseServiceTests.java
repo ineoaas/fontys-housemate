@@ -177,16 +177,16 @@ class HouseServiceTests {
     // ---------- getHousemates ----------
 
     @Test
-    void getHousemates_houseExists_returnsMembersOfThatHouse() {
-        List<User> members = List.of(
-                new User(UUID.randomUUID(), "Inci", "inci@example.com", house),
-                new User(UUID.randomUUID(), "Justin", "justin@example.com", house));
+    void getHousemates_houseExists_returnsMembersInJoinOrder() {
+        LocalDateTime firstDay = LocalDateTime.of(2026, 9, 1, 12, 0);
+        User justin = new User(UUID.randomUUID(), "Justin", "justin@example.com", house, firstDay.plusDays(1), null);
+        User inci = new User(UUID.randomUUID(), "Inci", "inci@example.com", house, firstDay, null);
         when(houseRepository.existsById(house.getId())).thenReturn(true);
-        when(userRepository.findByHouseId(house.getId())).thenReturn(members);
+        when(userRepository.findByHouseId(house.getId())).thenReturn(List.of(justin, inci));
 
         List<User> result = houseService.getHousemates(house.getId());
 
-        assertThat(result).isEqualTo(members);
+        assertThat(result).containsExactly(inci, justin);
     }
 
     @Test

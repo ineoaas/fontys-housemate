@@ -1,0 +1,15 @@
+# Acceptance stack: a second copy of the app with its own database, used by the e2e tests.
+# Start: docker compose -f docker-compose.yml -f docker-compose.acceptance.yml up -d --build   (http://localhost:8081)
+# Stop:  docker compose -p housemate-acc down   (add -v to also wipe its data)
+name: housemate-acc
+
+services:
+  database:
+    # Port 5433 so it can run next to the dev database on 5432
+    ports: !override
+      - "127.0.0.1:5433:5432"
+
+  app:
+    # Port 8081 so it can run next to the dev app on 8080
+    ports: !override
+      - "8081:8080"

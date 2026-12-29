@@ -1,6 +1,7 @@
 # Housemate Solution
 
-A web app for people who share a house. Create a house, invite housemates with a join code, and see who lives with you.
+A web app for people who share a house. Create a house, invite housemates with a join code, take turns on chores, and split
+expenses so everyone sees who owes who. Open pages reload by themselves when a housemate changes something.
 
 ## Tech stack
 
@@ -33,6 +34,22 @@ You need Docker. From the `Backend` folder:
 ```sh
 docker compose up -d --build   # database + app, open http://localhost:8080
 docker compose down            # stop (data is kept in the "db-data" volume)
+```
+
+## Environments (DTAP)
+
+| Stage | Where | Database |
+|---|---|---|
+| Development | `docker compose up -d` in `Backend`, app on port 8080 | `housemate` volume, port 5432 |
+| Testing | `./gradlew integrationTest` | a new PostgreSQL per run (Testcontainers), thrown away afterwards |
+| Acceptance | the acceptance stack below, app on port 8081 | its own `housemate-acc` volume, port 5433 |
+| Production | not set up yet | none |
+
+The acceptance stack runs next to the dev stack, so the e2e tests never write into your dev data. From `Backend`:
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.acceptance.yml up -d --build   # open http://localhost:8081
+docker compose -p housemate-acc down       # stop (add -v to also wipe its data)
 ```
 
 ## Developing
@@ -72,10 +89,11 @@ npm test                       # component tests
 npm run test:watch             # re-run on every save
 npm run test:coverage          # coverage report in coverage/index.html
 
-cd e2e                         # start the backend first (see "Running the app" or "Developing")
+cd e2e                         # start the backend first (see "Environments" or "Developing")
 npm install && npx playwright install chromium
 npm test                                     # against the Vite dev server (started automatically)
-BASE_URL=http://localhost:8080 npm test      # against the Docker Compose stack, like CI
+npm run test:acc                             # against the acceptance stack on 8081, like CI
+BASE_URL=http://localhost:8080 npm test      # against the dev Docker Compose stack
 npm run test:all-browsers                    # also Firefox and WebKit, before final delivery
 ```
 
@@ -88,7 +106,7 @@ comparison table for the research document.
 
 - Every push: backend unit and component tests with the 80% service-layer coverage gate, frontend lint,
   component tests and build, and a Docker image build.
-- Pull requests to `main`: also the backend integration tests, then the Docker Compose stack with the
+- Pull requests to `main`: also the backend integration tests, then the acceptance stack with the
   Playwright tests. Failed runs upload the Playwright report and traces.
 - On `main`, SonarQube Cloud also analyzes the code against a Quality Gate (see `sonar-project.properties`).
 

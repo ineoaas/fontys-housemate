@@ -2,6 +2,7 @@ package org.example.housematesolution.Business.domain.rotation;
 
 import org.example.housematesolution.Business.domain.Chore;
 import org.example.housematesolution.Business.domain.ChoreCompletion;
+import org.example.housematesolution.Business.domain.JoinOrder;
 import org.example.housematesolution.Business.domain.User;
 
 import java.time.LocalDateTime;
@@ -19,22 +20,15 @@ final class RotationLoads {
     private RotationLoads() {
     }
 
-    // Users saved before joinedAt existed have none; they count as founders (joined first)
-    static final Comparator<LocalDateTime> JOINED_AT =
-            Comparator.nullsFirst(Comparator.naturalOrder());
-
-    static final Comparator<User> JOIN_ORDER =
-            Comparator.comparing(User::getJoinedAt, JOINED_AT).thenComparing(User::getId);
-
     static boolean joinedBefore(User earlier, User member) {
-        return JOINED_AT.compare(earlier.getJoinedAt(), member.getJoinedAt()) < 0;
+        return JoinOrder.JOINED_AT.compare(earlier.getJoinedAt(), member.getJoinedAt()) < 0;
     }
 
     static List<User> inJoinOrder(List<User> members) {
         if (members == null || members.isEmpty()) {
             throw new IllegalArgumentException("A house needs at least one member to assign a chore");
         }
-        return members.stream().sorted(JOIN_ORDER).toList();
+        return members.stream().sorted(JoinOrder.JOIN_ORDER).toList();
     }
 
     static Predicate<ChoreCompletion> sameChore(Chore chore) {
@@ -55,14 +49,31 @@ final class RotationLoads {
                 .orElse(LocalDateTime.MIN);
     }
 
+    // One step of a rule's ordering, named so the app can say which step decided an assignment
+    record RankingStep(AssignmentReason reason, Comparator<User> order) {
+    }
+
     // Tie-break chain shared by B and C. Reorder the lines to change the priority.
-    static Comparator<User> tieBreaks(List<User> membersInJoinOrder, Chore chore, List<ChoreCompletion> completions) {
+    // The lowest id only keeps the result deterministic, so it shares a step with the join date.
+    static List<RankingStep> tieBreakSteps(List<User> membersInJoinOrder, Chore chore, List<ChoreCompletion> completions) {
         Map<UUID, Integer> totalCount = baselinedLoads(membersInJoinOrder, completions, completion -> true, completion -> 1);
-        return Comparator
-                .comparingInt((User member) -> totalCount.get(member.getId()))
-                .thenComparing(member -> lastDone(member, chore, completions))
-                .thenComparing(User::getJoinedAt, JOINED_AT)
-                .thenComparing(User::getId);
+        return List.of(
+                new RankingStep(AssignmentReason.FEWEST_CHORES_OVERALL,
+                        Comparator.comparingInt(member -> totalCount.get(member.getId()))),
+                new RankingStep(AssignmentReason.LONGEST_SINCE_LAST_DONE,
+                        Comparator.comparing(member -> lastDone(member, chore, completions))),
+                new RankingStep(AssignmentReason.JOINED_EARLIEST, JoinOrder.JOIN_ORDER));
+    }
+
+    static Comparator<User> tieBreaks(List<User> membersInJoinOrder, Chore chore, List<ChoreCompletion> completions) {
+        return combined(tieBreakSteps(membersInJoinOrder, chore, completions));
+    }
+
+    static Comparator<User> combined(List<RankingStep> steps) {
+        return steps.stream()
+                .map(RankingStep::order)
+                .reduce(Comparator::thenComparing)
+                .orElseThrow();
     }
 
     // Load per member id: own weighted completions plus a newcomer baseline.

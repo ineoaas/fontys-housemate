@@ -1,10 +1,15 @@
 package org.example.housematesolution.Presentation.controllers;
 
+import org.example.housematesolution.Business.exceptions.ChoreAlreadyDoneException;
 import org.example.housematesolution.Business.exceptions.ChoreAlreadyExistsException;
 import org.example.housematesolution.Business.exceptions.ChoreNotFoundException;
 import org.example.housematesolution.Business.exceptions.EmailAlreadyUsedException;
 import org.example.housematesolution.Business.exceptions.HouseNotFoundException;
+import org.example.housematesolution.Business.exceptions.HousemateNotFoundException;
 import org.example.housematesolution.Business.exceptions.InvalidLoginException;
+import org.example.housematesolution.Business.exceptions.InvalidSplitException;
+import org.example.housematesolution.Business.exceptions.NoSwapCandidateException;
+import org.example.housematesolution.Business.exceptions.NotChoreAssigneeException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
@@ -29,6 +34,17 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
     }
 
+    @ExceptionHandler(HousemateNotFoundException.class)
+    public ResponseEntity<String> handleHousemateNotFound(HousemateNotFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+    }
+
+    // The request is valid, but the chore's current state doesn't allow it
+    @ExceptionHandler({ChoreAlreadyDoneException.class, NotChoreAssigneeException.class, NoSwapCandidateException.class})
+    public ResponseEntity<String> handleChoreTurnConflict(RuntimeException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+    }
+
     @ExceptionHandler(InvalidLoginException.class)
     public ResponseEntity<String> handleInvalidLogin(InvalidLoginException e) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(e.getMessage());
@@ -42,6 +58,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ChoreAlreadyExistsException.class)
     public ResponseEntity<String> handleChoreExists(ChoreAlreadyExistsException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+    }
+
+    @ExceptionHandler(InvalidSplitException.class)
+    public ResponseEntity<String> handleInvalidSplit(InvalidSplitException e) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
     }
 
     // Happens when a request fails @Valid, e.g. an empty name or a wrong email

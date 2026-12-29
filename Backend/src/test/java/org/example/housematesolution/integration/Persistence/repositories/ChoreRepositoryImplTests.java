@@ -3,6 +3,7 @@ package org.example.housematesolution.integration.Persistence.repositories;
 import jakarta.persistence.EntityManager;
 import org.example.housematesolution.Business.domain.Chore;
 import org.example.housematesolution.Business.domain.ChoreCompletion;
+import org.example.housematesolution.Business.domain.ChoreSwap;
 import org.example.housematesolution.Business.domain.House;
 import org.example.housematesolution.Business.domain.User;
 import org.example.housematesolution.Persistence.entities.ChoreEntity;
@@ -13,6 +14,8 @@ import org.example.housematesolution.Persistence.repositories.ChoreRepositoryImp
 import org.example.housematesolution.Persistence.repositories.HouseJpaRepository;
 import org.example.housematesolution.Persistence.repositories.UserJpaRepository;
 import org.example.housematesolution.integration.TestcontainersConfiguration;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -218,5 +221,150 @@ class ChoreRepositoryImplTests {
     @Test
     void findCompletionsByHouseId_houseHasNoCompletions_returnsEmpty() {
         assertThat(choreRepository.findCompletionsByHouseId(house.getId())).isEmpty();
+    }
+
+    // ---------- findCompletionHistory (the history list, newest first) ----------
+
+    @Test
+    void findCompletionHistory_savedOutOfOrder_returnsNewestFirst() {
+        choreRepository.saveCompletion(new ChoreCompletion(null, TUESDAY, dishes, house, alice, alice));
+        choreRepository.saveCompletion(new ChoreCompletion(null, MONDAY, trash, house, bob, bob));
+        choreRepository.saveCompletion(new ChoreCompletion(null, WEDNESDAY, dishes, house, bob, alice));
+        flushAndClear();
+
+        List<ChoreCompletion> history = choreRepository.findCompletionHistory(house.getId(), null, null);
+
+        assertThat(history)
+                .extracting(ChoreCompletion::getCompletedAt)
+                .containsExactly(WEDNESDAY, TUESDAY, MONDAY);
+    }
+
+    @Test
+    void findCompletionHistory_otherHouseHasCompletions_returnsOnlyOwnHouse() {
+        choreRepository.saveCompletion(new ChoreCompletion(null, MONDAY, dishes, house, alice, alice));
+        choreRepository.saveCompletion(new ChoreCompletion(null, TUESDAY, vacuum, vacuum.getHouse(), outsider, outsider));
+        flushAndClear();
+
+        List<ChoreCompletion> history = choreRepository.findCompletionHistory(house.getId(), null, null);
+
+        assertThat(history).singleElement()
+                .satisfies(completion -> assertThat(completion.getChore().getId()).isEqualTo(dishes.getId()));
+    }
+
+    @Test
+    void findCompletionHistory_choreFilter_returnsOnlyThatChore() {
+        choreRepository.saveCompletion(new ChoreCompletion(null, MONDAY, dishes, house, alice, alice));
+        choreRepository.saveCompletion(new ChoreCompletion(null, TUESDAY, trash, house, bob, bob));
+        flushAndClear();
+
+        List<ChoreCompletion> history = choreRepository.findCompletionHistory(house.getId(), trash.getId(), null);
+
+        assertThat(history).extracting(completion -> completion.getChore().getId()).containsExactly(trash.getId());
+    }
+
+    @Test
+    void findCompletionHistory_doneByFilter_returnsOnlyWhatThatHousemateDid() {
+        choreRepository.saveCompletion(new ChoreCompletion(null, MONDAY, dishes, house, alice, alice));
+        choreRepository.saveCompletion(new ChoreCompletion(null, TUESDAY, trash, house, alice, bob));
+        flushAndClear();
+
+        List<ChoreCompletion> history = choreRepository.findCompletionHistory(house.getId(), null, bob.getId());
+
+        assertThat(history).extracting(completion -> completion.getDoneBy().getId()).containsExactly(bob.getId());
+    }
+
+    @Test
+    void findCompletionHistory_bothFilters_returnsOnlyMatchesOfBoth() {
+        choreRepository.saveCompletion(new ChoreCompletion(null, MONDAY, dishes, house, bob, bob));
+        choreRepository.saveCompletion(new ChoreCompletion(null, TUESDAY, dishes, house, alice, alice));
+        choreRepository.saveCompletion(new ChoreCompletion(null, WEDNESDAY, trash, house, bob, bob));
+        flushAndClear();
+
+        List<ChoreCompletion> history = choreRepository.findCompletionHistory(house.getId(), dishes.getId(), bob.getId());
+
+        assertThat(history).extracting(ChoreCompletion::getCompletedAt).containsExactly(MONDAY);
+    }
+
+    @Test
+    void findCompletionHistory_noAssignee_returnsEntryWithNullAssignee() {
+        choreRepository.saveCompletion(new ChoreCompletion(null, MONDAY, dishes, house, null, alice));
+        flushAndClear();
+
+        List<ChoreCompletion> history = choreRepository.findCompletionHistory(house.getId(), null, null);
+
+        assertThat(history).singleElement().satisfies(completion -> {
+            assertThat(completion.getAssignedTo()).isNull();
+            assertThat(completion.getDoneBy().getName()).isEqualTo("Alice");
+            assertThat(completion.getChore().getName()).isEqualTo("Dishes");
+        });
+    }
+
+    // Ids of another house match nothing, so they can't be used to read that house's log
+    @Test
+    void findCompletionHistory_idsOfOtherHouse_returnsEmpty() {
+        choreRepository.saveCompletion(new ChoreCompletion(null, MONDAY, vacuum, vacuum.getHouse(), outsider, outsider));
+        flushAndClear();
+
+        assertThat(choreRepository.findCompletionHistory(house.getId(), vacuum.getId(), null)).isEmpty();
+        assertThat(choreRepository.findCompletionHistory(house.getId(), null, outsider.getId())).isEmpty();
+    }
+
+    @Test
+    void findCompletionHistory_houseHasNoCompletions_returnsEmpty() {
+        assertThat(choreRepository.findCompletionHistory(house.getId(), null, null)).isEmpty();
+    }
+
+    // The chore and people are joined in, so the history is one query however long it is
+    @Test
+    void findCompletionHistory_severalCompletions_runsASingleQuery() {
+        choreRepository.saveCompletion(new ChoreCompletion(null, MONDAY, dishes, house, alice, bob));
+        choreRepository.saveCompletion(new ChoreCompletion(null, TUESDAY, trash, house, bob, alice));
+        choreRepository.saveCompletion(new ChoreCompletion(null, WEDNESDAY, dishes, house, null, bob));
+        flushAndClear();
+        Statistics statistics = entityManager.getEntityManagerFactory().unwrap(SessionFactory.class).getStatistics();
+        statistics.setStatisticsEnabled(true);
+        statistics.clear();
+
+        List<ChoreCompletion> history = choreRepository.findCompletionHistory(house.getId(), null, null);
+
+        assertThat(history).hasSize(3);
+        assertThat(statistics.getPrepareStatementCount()).isEqualTo(1);
+    }
+
+    // ---------- Swaps ----------
+
+    @Test
+    void saveSwap_newSwap_storesAllFieldsWithGeneratedId() {
+        ChoreSwap saved = choreRepository.saveSwap(new ChoreSwap(null, dishes, alice, MONDAY, TUESDAY));
+        flushAndClear();
+
+        assertThat(saved.getId()).isNotNull();
+        assertThat(choreRepository.findSwaps(dishes.getId(), MONDAY)).singleElement().satisfies(swap -> {
+            assertThat(swap.getId()).isEqualTo(saved.getId());
+            assertThat(swap.getChore().getId()).isEqualTo(dishes.getId());
+            assertThat(swap.getRequestedBy().getId()).isEqualTo(alice.getId());
+            assertThat(swap.getPeriodStart()).isEqualTo(MONDAY);
+            assertThat(swap.getRequestedAt()).isEqualTo(TUESDAY);
+        });
+    }
+
+    // A swap only counts for the period it was asked in
+    @Test
+    void findSwaps_swapInOtherPeriod_returnsOnlySwapsOfThatPeriod() {
+        choreRepository.saveSwap(new ChoreSwap(null, dishes, alice, MONDAY, MONDAY));
+        choreRepository.saveSwap(new ChoreSwap(null, dishes, bob, TUESDAY, TUESDAY));
+        flushAndClear();
+
+        assertThat(choreRepository.findSwaps(dishes.getId(), TUESDAY))
+                .singleElement()
+                .satisfies(swap -> assertThat(swap.getRequestedBy().getId()).isEqualTo(bob.getId()));
+    }
+
+    @Test
+    void findSwaps_otherChoreHasSwaps_returnsOnlyThatChoresSwaps() {
+        choreRepository.saveSwap(new ChoreSwap(null, trash, alice, MONDAY, MONDAY));
+        flushAndClear();
+
+        assertThat(choreRepository.findSwaps(dishes.getId(), MONDAY)).isEmpty();
     }
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import Button from '../../../components/common/Button'
-import Card from '../../../components/common/Card'
-import FormField from '../../../components/common/FormField'
+import Button from '../../../components/common/Button.jsx'
+import Card from '../../../components/common/Card.jsx'
+import FormField from '../../../components/common/FormField.jsx'
 import { createChore } from '../services/choreService.js'
 import styles from './CreateChoreForm.module.css'
 

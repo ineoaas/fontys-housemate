@@ -1,0 +1,48 @@
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 16px 0;
+}
+
+.row + .row {
+  background: url('../../../assets/icons/divider-dashed.svg') left top / 100% 2px no-repeat;
+}
+
+.what {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.description {
+  font-weight: 700;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.details {
+  font-size: 14px;
+  color: var(--color-muted);
+}
+
+/* Keeps the words and the amount on one line */
+.yourShare {
+  white-space: nowrap;
+}
+
+.payer {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.amount {
+  min-width: 92px;
+  margin-left: auto;
+  font-weight: 500;
+  font-size: 18px;
+  text-align: right;
+}

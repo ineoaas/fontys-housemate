@@ -1,0 +1,39 @@
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.field {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 280px;
+}
+
+/* Same eyebrow label as FormField */
+.label {
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 1.3px;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.select {
+  width: 100%;
+  padding: 10px 16px;
+  border: var(--border);
+  border-radius: var(--radius-row);
+  background: var(--color-card);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+@media (max-width: 760px) {
+  .field {
+    max-width: none;
+  }
+}

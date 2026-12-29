@@ -1,0 +1,113 @@
+/* Same look as ChoreTable: eyebrow headings, dashed dividers, pill chips */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 8px;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.table thead th {
+  padding-top: 0;
+  padding-bottom: 6px;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 1.3px;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.table tbody tr {
+  height: 64px;
+  background: url('../../../assets/icons/divider-dashed.svg') left top / 100% 2px no-repeat;
+}
+
+.name {
+  font-weight: 600;
+  font-size: 17px;
+}
+
+/* block, because ::first-letter doesn't apply to inline elements */
+.choreName {
+  display: block;
+}
+
+.choreName::first-letter {
+  text-transform: uppercase;
+}
+
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.personText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.personName {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.pill {
+  padding: 2px 10px;
+  border: var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--color-sand);
+  font-weight: 700;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.when {
+  width: 180px;
+  font-weight: 500;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+/* Read by screen readers, not shown */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* On a phone the time moves under the chore, so the name next to the avatar stays readable */
+@media (max-width: 760px) {
+  /* Hidden from view but kept for screen readers */
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    height: auto;
+    padding: 6px 0;
+  }
+
+  .when {
+    grid-row: 2;
+    width: auto;
+    padding-top: 0;
+    font-size: 14px;
+    color: var(--color-muted);
+  }
+}

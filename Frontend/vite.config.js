@@ -10,6 +10,8 @@ export default defineConfig({
       '/houses': 'http://localhost:8080',
       '/users': 'http://localhost:8080',
       '/sessions': 'http://localhost:8080',
+      // ws: true forwards WebSocket connections
+      '/ws': { target: 'ws://localhost:8080', ws: true },
     },
   },
   // Component tests (Vitest + React Testing Library), run with `npm test`
