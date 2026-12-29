@@ -1,22 +1,22 @@
 package org.example.housematesolution.Business.domain;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 
 // One cycle of a recurring chore: it has to be done between start (inclusive) and dueAt (exclusive).
 // Cycles run back to back from the chore's createdAt, each intervalDays long, so they are never stored.
 public record ChorePeriod(LocalDateTime start, LocalDateTime dueAt) {
 
     public static ChorePeriod current(Chore chore, LocalDateTime now) {
-        Duration length = Duration.ofDays(chore.getIntervalDays());
-        long passedPeriods = Math.max(0, Duration.between(chore.getCreatedAt(), now).dividedBy(length));
-        LocalDateTime start = chore.getCreatedAt().plus(length.multipliedBy(passedPeriods));
-        return new ChorePeriod(start, start.plus(length));
+        int days = chore.getIntervalDays();
+        long passedPeriods = Math.max(0, ChronoUnit.DAYS.between(chore.getCreatedAt(), now) / days);
+        LocalDateTime start = chore.getCreatedAt().plusDays(passedPeriods * days);
+        return new ChorePeriod(start, start.plusDays(days));
     }
 
     public ChorePeriod previous() {
-        Duration length = Duration.between(start, dueAt);
-        return new ChorePeriod(start.minus(length), start);
+        long days = ChronoUnit.DAYS.between(start, dueAt);
+        return new ChorePeriod(start.minusDays(days), start);
     }
 
     public boolean contains(LocalDateTime moment) {
