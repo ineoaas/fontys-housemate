@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import org.example.housematesolution.Business.domain.expense.Expense;
 import org.example.housematesolution.Business.services.ExpenseService;
 import org.example.housematesolution.Presentation.dtos.CreateExpenseRequest;
+import org.example.housematesolution.Presentation.dtos.CustomShareRequest;
 import org.example.housematesolution.Presentation.dtos.ExpenseResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,9 +32,17 @@ public class ExpenseController {
     @ResponseStatus(HttpStatus.CREATED)
     public ExpenseResponse createExpense(@PathVariable UUID houseId,
                                          @Valid @RequestBody CreateExpenseRequest request) {
-        Expense expense = expenseService.createExpense(houseId, request.description(), request.amountCents(),
-                request.category(), request.paidById(), request.participantIds());
-        return ExpenseResponse.fromDomain(expense);
+        return ExpenseResponse.fromDomain(save(houseId, request));
+    }
+
+    private Expense save(UUID houseId, CreateExpenseRequest request) {
+        if (request.customShares() == null) {
+            return expenseService.createExpense(houseId, request.description(), request.amountCents(),
+                    request.category(), request.paidById(), request.participantIds());
+        }
+        return expenseService.createCustomExpense(houseId, request.description(), request.amountCents(),
+                request.category(), request.paidById(),
+                request.customShares().stream().map(CustomShareRequest::toDomain).toList());
     }
 
     // Newest first

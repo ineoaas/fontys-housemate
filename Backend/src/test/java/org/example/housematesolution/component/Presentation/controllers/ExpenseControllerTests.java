@@ -2,6 +2,7 @@ package org.example.housematesolution.component.Presentation.controllers;
 
 import org.example.housematesolution.Business.domain.House;
 import org.example.housematesolution.Business.domain.User;
+import org.example.housematesolution.Business.domain.expense.CustomShare;
 import org.example.housematesolution.Business.domain.expense.Expense;
 import org.example.housematesolution.Business.domain.expense.ExpenseCategory;
 import org.example.housematesolution.Business.domain.expense.ExpenseShare;
@@ -211,6 +212,85 @@ class ExpenseControllerTests {
         postExpense(body("Weekly shop", 1850))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().string("Someone is in the split twice. Pick each person once."));
+    }
+
+    // ---------- POST with a custom split ----------
+
+    // splitFields is the part of the JSON that says how to split
+    private ResultActions postSplit(String splitFields) throws Exception {
+        return postExpense("""
+                {"description": "Weekly shop", "amountCents": 1850, "category": "GROCERIES", "paidById": "%s"%s}
+                """.formatted(tom.getId(), splitFields));
+    }
+
+    private String customShares(long miasCents) {
+        return """
+                , "customShares": [{"housemateId": "%s", "amountCents": %d}]""".formatted(mia.getId(), miasCents);
+    }
+
+    @Test
+    void createExpense_customShares_returns201AndPassesThemToTheService() throws Exception {
+        when(expenseService.createCustomExpense(any(), anyString(), anyLong(), any(), any(), any())).thenReturn(weeklyShop);
+
+        postSplit(customShares(1850))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.shares.length()").value(2));
+
+        verify(expenseService).createCustomExpense(house.getId(), "Weekly shop", 1850,
+                ExpenseCategory.GROCERIES, tom.getId(), List.of(new CustomShare(mia.getId(), 1850)));
+    }
+
+    @Test
+    void createExpense_customSharesDoNotAddUp_returns400WithMessage() throws Exception {
+        when(expenseService.createCustomExpense(any(), anyString(), anyLong(), any(), any(), any()))
+                .thenThrow(new InvalidSplitException("The shares add up to €17.00, but the expense is €18.50."));
+
+        postSplit(customShares(1700))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string("The shares add up to €17.00, but the expense is €18.50."));
+    }
+
+    @Test
+    void createExpense_bothKindsOfSplit_returns400AndSavesNothing() throws Exception {
+        postSplit(customShares(1850) + ", \"participantIds\": [\"" + mia.getId() + "\"]")
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("send either participantIds or customShares")));
+
+        verifyNoInteractions(expenseService);
+    }
+
+    @Test
+    void createExpense_noKindOfSplit_returns400AndSavesNothing() throws Exception {
+        postSplit("")
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("send either participantIds or customShares")));
+
+        verifyNoInteractions(expenseService);
+    }
+
+    @ParameterizedTest(name = "share of {0} cents -> {1}")
+    @CsvSource({
+            "0, 400",
+            "1, 201",
+            "10000000, 201",
+            "10000001, 400",
+    })
+    void createExpense_customShareOnBoundary_returnsExpectedStatus(long amountCents, int expectedStatus) throws Exception {
+        when(expenseService.createCustomExpense(any(), anyString(), anyLong(), any(), any(), any())).thenReturn(weeklyShop);
+
+        postSplit(customShares(amountCents))
+                .andExpect(status().is(expectedStatus));
+    }
+
+    // An empty list, a list with nothing in it, and a share for nobody
+    @ParameterizedTest(name = "customShares={0}")
+    @ValueSource(strings = {"[]", "[null]", "[{\"amountCents\": 1850}]"})
+    void createExpense_incompleteCustomShares_returns400WithFieldName(String customShares) throws Exception {
+        postSplit(", \"customShares\": " + customShares)
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(containsString("customShares")));
+
+        verifyNoInteractions(expenseService);
     }
 
     // ---------- GET /houses/{houseId}/expenses ----------

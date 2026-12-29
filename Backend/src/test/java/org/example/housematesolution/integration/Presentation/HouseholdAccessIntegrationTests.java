@@ -340,6 +340,43 @@ class HouseholdAccessIntegrationTests {
                 .andExpect(jsonPath("$.length()").value(0));
     }
 
+    private ResultActions postCustomExpense(String houseId, String paidById, String housemateId, long amountCents)
+            throws Exception {
+        return mockMvc.perform(post("/houses/{houseId}/expenses", houseId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"description": "Custom shop", "amountCents": 1850, "category": "GROCERIES", "paidById": "%s",
+                         "customShares": [{"housemateId": "%s", "amountCents": %d}]}
+                        """.formatted(paidById, housemateId, amountCents)));
+    }
+
+    // The whole flow through Postgres: typed amounts come back as the stored shares
+    @Test
+    void createExpense_customShares_areStoredAndListed() throws Exception {
+        postCustomExpense(houseA, annaOfA, annaOfA, 1850).andExpect(status().isCreated());
+
+        mockMvc.perform(get("/houses/{houseId}/expenses", houseA))
+                .andExpect(jsonPath("$[0].shares.length()").value(1))
+                .andExpect(jsonPath("$[0].shares[0].housemate.name").value("Anna"))
+                .andExpect(jsonPath("$[0].shares[0].amountCents").value(1850));
+    }
+
+    @Test
+    void createExpense_customShareForPersonOfOtherHouse_returns404AndSavesNothing() throws Exception {
+        postCustomExpense(houseA, annaOfA, bobOfB, 1850).andExpect(status().isNotFound());
+
+        mockMvc.perform(get("/houses/{houseId}/expenses", houseA))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void createExpense_customSharesDoNotAddUp_returns400AndSavesNothing() throws Exception {
+        postCustomExpense(houseA, annaOfA, annaOfA, 1700).andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/houses/{houseId}/expenses", houseA))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
     // ---------- Sessions (log back in) ----------
 
     private ResultActions createSession(String email, String joinCode) throws Exception {

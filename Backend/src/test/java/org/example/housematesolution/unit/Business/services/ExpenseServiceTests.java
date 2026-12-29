@@ -2,6 +2,7 @@ package org.example.housematesolution.unit.Business.services;
 
 import org.example.housematesolution.Business.domain.House;
 import org.example.housematesolution.Business.domain.User;
+import org.example.housematesolution.Business.domain.expense.CustomShare;
 import org.example.housematesolution.Business.domain.expense.Expense;
 import org.example.housematesolution.Business.domain.expense.ExpenseCategory;
 import org.example.housematesolution.Business.domain.expense.ExpenseShare;
@@ -14,6 +15,8 @@ import org.example.housematesolution.Business.repositories.UserRepository;
 import org.example.housematesolution.Business.services.ExpenseService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 
 import java.time.Clock;
@@ -191,6 +194,93 @@ class ExpenseServiceTests {
     void createExpense_participantMovedOut_throwsAndSavesNothing() {
         assertThatThrownBy(() -> splitBetween(justin, 1850, justin.getId(), movedOut.getId()))
                 .isInstanceOf(HousemateNotFoundException.class);
+
+        verify(expenseRepository, never()).save(any(Expense.class));
+    }
+
+    // ---------- createCustomExpense ----------
+
+    private Expense customSplit(UUID houseId, UUID paidById, CustomShare... shares) {
+        return expenseService.createCustomExpense(houseId, " Weekly Shop ", 1850, ExpenseCategory.GROCERIES,
+                paidById, List.of(shares));
+    }
+
+    @Test
+    void createCustomExpense_sharesAddUp_savesEveryoneWithTheirTypedAmount() {
+        customSplit(house.getId(), mia.getId(), new CustomShare(justin.getId(), 1500), new CustomShare(mia.getId(), 350));
+
+        Expense saved = savedExpense();
+        assertThat(saved.getDescription()).isEqualTo("Weekly Shop");
+        assertThat(saved.getAmountCents()).isEqualTo(1850);
+        assertThat(saved.getCategory()).isEqualTo(ExpenseCategory.GROCERIES);
+        assertThat(saved.getSpentAt()).isEqualTo(NOW);
+        assertThat(saved.getPaidBy()).isSameAs(mia);
+        assertThat(saved.getShares()).extracting(ExpenseShare::getUser).containsExactly(justin, mia);
+        assertThat(saved.getShares()).extracting(ExpenseShare::getAmountCents).containsExactly(1500L, 350L);
+    }
+
+    @Test
+    void createCustomExpense_sharesAddUp_returnsExpenseAsSavedByRepository() {
+        Expense result = customSplit(house.getId(), justin.getId(), new CustomShare(mia.getId(), 1850));
+
+        assertThat(result).isSameAs(savedExpense());
+    }
+
+    // One cent too little, one cent too much, and a rounded example
+    @ParameterizedTest(name = "{0} + 500 cents")
+    @CsvSource({
+            "1349, 'The shares add up to €18.49, but the expense is €18.50.'",
+            "1351, 'The shares add up to €18.51, but the expense is €18.50.'",
+            "1200, 'The shares add up to €17.00, but the expense is €18.50.'",
+            "1305, 'The shares add up to €18.05, but the expense is €18.50.'",
+    })
+    void createCustomExpense_sharesDoNotAddUp_throwsWithBothAmountsAndSavesNothing(long justinsShare, String message) {
+        assertThatThrownBy(() -> customSplit(house.getId(), justin.getId(),
+                new CustomShare(justin.getId(), justinsShare), new CustomShare(mia.getId(), 500)))
+                .isInstanceOf(InvalidSplitException.class)
+                .hasMessage(message);
+
+        verify(expenseRepository, never()).save(any(Expense.class));
+    }
+
+    @Test
+    void createCustomExpense_samePersonTwice_throwsAndSavesNothing() {
+        assertThatThrownBy(() -> customSplit(house.getId(), justin.getId(),
+                new CustomShare(mia.getId(), 1000), new CustomShare(mia.getId(), 850)))
+                .isInstanceOf(InvalidSplitException.class)
+                .hasMessage("Someone is in the split twice. Pick each person once.");
+
+        verify(expenseRepository, never()).save(any(Expense.class));
+    }
+
+    @Test
+    void createCustomExpense_personNotInHouse_throwsAndSavesNothing() {
+        assertThatThrownBy(() -> customSplit(house.getId(), justin.getId(), new CustomShare(UUID.randomUUID(), 1850)))
+                .isInstanceOf(HousemateNotFoundException.class);
+
+        verify(expenseRepository, never()).save(any(Expense.class));
+    }
+
+    @Test
+    void createCustomExpense_personMovedOut_throwsAndSavesNothing() {
+        assertThatThrownBy(() -> customSplit(house.getId(), justin.getId(), new CustomShare(movedOut.getId(), 1850)))
+                .isInstanceOf(HousemateNotFoundException.class);
+
+        verify(expenseRepository, never()).save(any(Expense.class));
+    }
+
+    @Test
+    void createCustomExpense_payerNotInHouse_throwsAndSavesNothing() {
+        assertThatThrownBy(() -> customSplit(house.getId(), UUID.randomUUID(), new CustomShare(mia.getId(), 1850)))
+                .isInstanceOf(HousemateNotFoundException.class);
+
+        verify(expenseRepository, never()).save(any(Expense.class));
+    }
+
+    @Test
+    void createCustomExpense_houseDoesNotExist_throwsAndSavesNothing() {
+        assertThatThrownBy(() -> customSplit(UUID.randomUUID(), justin.getId(), new CustomShare(mia.getId(), 1850)))
+                .isInstanceOf(HouseNotFoundException.class);
 
         verify(expenseRepository, never()).save(any(Expense.class));
     }
