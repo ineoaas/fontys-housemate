@@ -377,6 +377,41 @@ class HouseholdAccessIntegrationTests {
                 .andExpect(jsonPath("$.length()").value(0));
     }
 
+    // ---------- Balances ----------
+
+    // Returns the id of the new housemate
+    private String joinHouse(String joinCode, String name, String email) throws Exception {
+        String response = mockMvc.perform(post("/users").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"joinCode": "%s", "name": "%s", "email": "%s"}
+                        """.formatted(joinCode, name, email)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(response, "$.id");
+    }
+
+    // The whole flow through Postgres; house B has a debt too, but only its own house sees it
+    @Test
+    void getBalances_bothHousesHaveDebts_returnsOnlyOwnDebts() throws Exception {
+        String arthurOfA = joinHouse(joinCodeA, "Arthur", "arthur@example.com");
+        String bellaOfB = joinHouse(joinCodeB, "Bella", "bella@example.com");
+        postExpense(houseA, "Shop of A", annaOfA, arthurOfA).andExpect(status().isCreated());
+        postExpense(houseB, "Shop of B", bobOfB, bellaOfB).andExpect(status().isCreated());
+
+        mockMvc.perform(get("/houses/{houseId}/balances", houseA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].from.name").value("Arthur"))
+                .andExpect(jsonPath("$[0].to.name").value("Anna"))
+                .andExpect(jsonPath("$[0].amountCents").value(1850))
+                .andExpect(content().string(not(containsString("@example.com"))));
+    }
+
+    @Test
+    void getBalances_unknownHouse_returns404() throws Exception {
+        mockMvc.perform(get("/houses/{houseId}/balances", UUID.randomUUID()))
+                .andExpect(status().isNotFound());
+    }
+
     // ---------- Sessions (log back in) ----------
 
     private ResultActions createSession(String email, String joinCode) throws Exception {

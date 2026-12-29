@@ -6,6 +6,7 @@ import org.example.housematesolution.Business.services.ExpenseService;
 import org.example.housematesolution.Presentation.dtos.CreateExpenseRequest;
 import org.example.housematesolution.Presentation.dtos.CustomShareRequest;
 import org.example.housematesolution.Presentation.dtos.ExpenseResponse;
+import org.example.housematesolution.Presentation.websocket.ExpenseNotifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,16 +24,21 @@ import java.util.UUID;
 public class ExpenseController {
 
     private final ExpenseService expenseService;
+    private final ExpenseNotifier expenseNotifier;
 
-    public ExpenseController(ExpenseService expenseService) {
+    public ExpenseController(ExpenseService expenseService, ExpenseNotifier expenseNotifier) {
         this.expenseService = expenseService;
+        this.expenseNotifier = expenseNotifier;
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ExpenseResponse createExpense(@PathVariable UUID houseId,
                                          @Valid @RequestBody CreateExpenseRequest request) {
-        return ExpenseResponse.fromDomain(save(houseId, request));
+        Expense expense = save(houseId, request);
+        // After the service, so the expense is saved before the browsers reload
+        expenseNotifier.expensesChanged(houseId);
+        return ExpenseResponse.fromDomain(expense);
     }
 
     private Expense save(UUID houseId, CreateExpenseRequest request) {

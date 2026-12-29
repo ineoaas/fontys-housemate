@@ -11,11 +11,13 @@ import org.example.housematesolution.Business.exceptions.HousemateNotFoundExcept
 import org.example.housematesolution.Business.exceptions.InvalidSplitException;
 import org.example.housematesolution.Business.services.ExpenseService;
 import org.example.housematesolution.Presentation.controllers.ExpenseController;
+import org.example.housematesolution.Presentation.websocket.ExpenseNotifier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.InOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
@@ -32,6 +34,7 @@ import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -53,6 +56,9 @@ class ExpenseControllerTests {
 
     @MockitoBean
     private ExpenseService expenseService;
+
+    @MockitoBean
+    private ExpenseNotifier expenseNotifier;
 
     private final House house = new House(UUID.randomUUID(), "Student House", "ABC123");
     private final User tom = new User(UUID.randomUUID(), "Tom", "tom@example.com", house);
@@ -212,6 +218,27 @@ class ExpenseControllerTests {
         postExpense(body("Weekly shop", 1850))
                 .andExpect(status().isBadRequest())
                 .andExpect(content().string("Someone is in the split twice. Pick each person once."));
+    }
+
+    // ---------- Live updates ----------
+
+    @Test
+    void createExpense_saved_notifiesTheHouseAfterwards() throws Exception {
+        postExpense(body("Weekly shop", 1850));
+
+        InOrder inOrder = inOrder(expenseService, expenseNotifier);
+        inOrder.verify(expenseService).createExpense(any(), anyString(), anyLong(), any(), any(), any());
+        inOrder.verify(expenseNotifier).expensesChanged(house.getId());
+    }
+
+    @Test
+    void createExpense_refused_notifiesNobody() throws Exception {
+        when(expenseService.createExpense(any(), anyString(), anyLong(), any(), any(), any()))
+                .thenThrow(new HousemateNotFoundException(tom.getId()));
+
+        postExpense(body("Weekly shop", 1850));
+
+        verifyNoInteractions(expenseNotifier);
     }
 
     // ---------- POST with a custom split ----------
