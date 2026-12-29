@@ -7,6 +7,7 @@ import org.example.housematesolution.Business.exceptions.EmailAlreadyUsedExcepti
 import org.example.housematesolution.Business.exceptions.HouseNotFoundException;
 import org.example.housematesolution.Business.exceptions.HousemateNotFoundException;
 import org.example.housematesolution.Business.exceptions.InvalidLoginException;
+import org.example.housematesolution.Business.exceptions.InvalidSplitException;
 import org.example.housematesolution.Business.exceptions.NoSwapCandidateException;
 import org.example.housematesolution.Business.exceptions.NotChoreAssigneeException;
 import org.springframework.http.HttpStatus;
@@ -57,6 +58,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ChoreAlreadyExistsException.class)
     public ResponseEntity<String> handleChoreExists(ChoreAlreadyExistsException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(e.getMessage());
+    }
+
+    @ExceptionHandler(InvalidSplitException.class)
+    public ResponseEntity<String> handleInvalidSplit(InvalidSplitException e) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
     }
 
     // Happens when a request fails @Valid, e.g. an empty name or a wrong email

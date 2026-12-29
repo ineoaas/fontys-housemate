@@ -289,6 +289,57 @@ class HouseholdAccessIntegrationTests {
                 .andExpect(status().isNotFound());
     }
 
+    // ---------- Expenses ----------
+
+    private ResultActions postExpense(String houseId, String description, String paidById) throws Exception {
+        return postExpense(houseId, description, paidById, paidById);
+    }
+
+    private ResultActions postExpense(String houseId, String description, String paidById, String participantId)
+            throws Exception {
+        return mockMvc.perform(post("/houses/{houseId}/expenses", houseId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"description": "%s", "amountCents": 1850, "category": "GROCERIES", "paidById": "%s",
+                         "participantIds": ["%s"]}
+                        """.formatted(description, paidById, participantId)));
+    }
+
+    @Test
+    void getExpenses_otherHouseHasExpenses_returnsOnlyOwnExpenses() throws Exception {
+        postExpense(houseA, "Shop of A", annaOfA).andExpect(status().isCreated());
+        postExpense(houseB, "Shop of B", bobOfB).andExpect(status().isCreated());
+
+        mockMvc.perform(get("/houses/{houseId}/expenses", houseA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].description", containsInAnyOrder("Shop of A")))
+                .andExpect(content().string(not(containsString("@example.com"))))
+                .andExpect(content().string(not(containsString(joinCodeA))));
+    }
+
+    @Test
+    void getExpenses_unknownHouse_returns404() throws Exception {
+        mockMvc.perform(get("/houses/{houseId}/expenses", UUID.randomUUID()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void createExpense_payerOfOtherHouse_returns404AndSavesNothing() throws Exception {
+        postExpense(houseA, "Sneaky shop", bobOfB).andExpect(status().isNotFound());
+
+        mockMvc.perform(get("/houses/{houseId}/expenses", houseA))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    // A user of household B cannot be given a share of household A's expense
+    @Test
+    void createExpense_participantOfOtherHouse_returns404AndSavesNothing() throws Exception {
+        postExpense(houseA, "Sneaky shop", annaOfA, bobOfB).andExpect(status().isNotFound());
+
+        mockMvc.perform(get("/houses/{houseId}/expenses", houseA))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
     // ---------- Sessions (log back in) ----------
 
     private ResultActions createSession(String email, String joinCode) throws Exception {

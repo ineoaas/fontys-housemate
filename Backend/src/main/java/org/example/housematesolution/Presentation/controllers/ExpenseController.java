@@ -1,0 +1,46 @@
+package org.example.housematesolution.Presentation.controllers;
+
+import jakarta.validation.Valid;
+import org.example.housematesolution.Business.domain.expense.Expense;
+import org.example.housematesolution.Business.services.ExpenseService;
+import org.example.housematesolution.Presentation.dtos.CreateExpenseRequest;
+import org.example.housematesolution.Presentation.dtos.ExpenseResponse;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/houses/{houseId}/expenses")
+public class ExpenseController {
+
+    private final ExpenseService expenseService;
+
+    public ExpenseController(ExpenseService expenseService) {
+        this.expenseService = expenseService;
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public ExpenseResponse createExpense(@PathVariable UUID houseId,
+                                         @Valid @RequestBody CreateExpenseRequest request) {
+        Expense expense = expenseService.createExpense(houseId, request.description(), request.amountCents(),
+                request.category(), request.paidById(), request.participantIds());
+        return ExpenseResponse.fromDomain(expense);
+    }
+
+    // Newest first
+    @GetMapping
+    public List<ExpenseResponse> getExpenses(@PathVariable UUID houseId) {
+        return expenseService.getExpenses(houseId).stream()
+                .map(ExpenseResponse::fromDomain)
+                .toList();
+    }
+}
