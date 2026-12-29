@@ -1,3 +1,4 @@
+/* Two cards next to each other, shared by the Expenses and Balances pages */
 .columns {
   display: grid;
   grid-template-columns: 3fr 2fr;

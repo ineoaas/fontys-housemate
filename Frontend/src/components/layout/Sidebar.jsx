@@ -8,6 +8,8 @@ import calendarIcon from '../../assets/icons/nav-calendar.svg'
 import calendarIconActive from '../../assets/icons/nav-calendar-active.svg'
 import expensesIcon from '../../assets/icons/nav-expenses.svg'
 import expensesIconActive from '../../assets/icons/nav-expenses-active.svg'
+import balancesIcon from '../../assets/icons/nav-balances.svg'
+import balancesIconActive from '../../assets/icons/nav-balances-active.svg'
 import styles from './Sidebar.module.css'
 
 const PAGES = [
@@ -18,6 +20,7 @@ const PAGES = [
 
 const MONEY_PAGES = [
   { id: 'expenses', label: 'Expenses', icon: expensesIcon, activeIcon: expensesIconActive },
+  { id: 'balances', label: 'Balances', icon: balancesIcon, activeIcon: balancesIconActive },
 ]
 
 function NavList({ pages, currentPage, onNavigate, labelledBy }) {

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import AppLayout from './components/layout/AppLayout.jsx'
 import { useCurrentUser } from './features/auth/hooks/useCurrentUser.js'
+import BalancesPage from './pages/BalancesPage.jsx'
 import CalendarPage from './pages/CalendarPage.jsx'
 import ChoresPage from './pages/ChoresPage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
@@ -37,6 +38,7 @@ function App() {
       {page === 'chores' && <ChoresPage user={user} initialFormOpen={choreFormOpen} />}
       {page === 'calendar' && <CalendarPage user={user} />}
       {page === 'expenses' && <ExpensesPage user={user} />}
+      {page === 'balances' && <BalancesPage user={user} />}
     </AppLayout>
   )
 }

@@ -2,6 +2,8 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { expenseTopicOf } from '../features/expenses/hooks/useExpenseUpdates.js'
+import { FakeStompClient } from '../test/FakeStompClient.js'
 import { server } from '../test/server.js'
 import ExpensesPage from './ExpensesPage.jsx'
 
@@ -83,6 +85,19 @@ describe('ExpensesPage', () => {
     render(<ExpensesPage user={user} />)
 
     expect(await screen.findByText('No housemates')).toBeInTheDocument()
+  })
+
+  it('housemateLogsExpense_ourHouseTopicSaysChanged_reloadsWithoutRefresh', async () => {
+    serveExpenses([INTERNET])
+    render(<ExpensesPage user={user} />)
+    FakeStompClient.latest().connect()
+    await within(listRegion()).findByText('Internet')
+
+    // Logged on another device
+    serveExpenses([PIZZA, INTERNET])
+    FakeStompClient.latest().receive(expenseTopicOf(user.houseId), 'changed')
+
+    expect(await within(listRegion()).findByText('Pizza night')).toBeInTheDocument()
   })
 
   it('addExpense_success_showsItInTheList', async () => {
