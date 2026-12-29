@@ -1,0 +1,8 @@
+.chip {
+  padding: 4px 12px;
+  border: var(--border);
+  border-radius: var(--radius-pill);
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+}

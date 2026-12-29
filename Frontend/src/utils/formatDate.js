@@ -12,8 +12,12 @@ export function isoWeek(date) {
   return Math.ceil(((day - yearStart) / 86400000 + 1) / 7)
 }
 
-// "Due Tue 15 Dec": a chore has to be done before dueAt (a LocalDateTime string from the backend)
+// "Wed 25 Nov" (a LocalDateTime string from the backend)
+export function formatDay(dateTime) {
+  return new Date(dateTime).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')
+}
+
+// "Due Tue 15 Dec": a chore has to be done before dueAt
 export function formatDue(dueAt) {
-  const date = new Date(dueAt)
-  return `Due ${date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '')}`
+  return `Due ${formatDay(dueAt)}`
 }

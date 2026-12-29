@@ -1,0 +1,44 @@
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 16px;
+  background: url('../../../assets/icons/divider-dashed.svg') left top / 100% 2px no-repeat;
+}
+
+.heading {
+  font-weight: 700;
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.left {
+  font-weight: 700;
+}
+
+.note {
+  font-size: 14px;
+  color: var(--color-muted);
+}
+
+.total {
+  padding-top: 12px;
+  background: url('../../../assets/icons/divider-dashed.svg') left top / 100% 2px no-repeat;
+  font-weight: 700;
+}
+
+.totalAmount {
+  font-weight: 500;
+  font-size: 30px;
+}

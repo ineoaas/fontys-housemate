@@ -43,6 +43,10 @@
   gap: 8px;
 }
 
+.navGroup {
+  padding: 18px 0 8px 18px;
+}
+
 .navItem {
   display: flex;
   align-items: center;
@@ -124,24 +128,34 @@
     padding: 0;
   }
 
-  .nav {
-    flex-direction: row;
+  .navGroups {
+    display: flex;
+    gap: 4px;
     order: 1;
     width: 100%;
+  }
+
+  /* The lists fall away, so the items of both groups share one row */
+  .nav {
+    display: contents;
   }
 
   .nav li {
     flex: 1;
   }
 
-  /* Icon above the label, like a tab bar, so three items fit next to each other */
+  .navGroup {
+    display: none;
+  }
+
+  /* Icon above the label, like a tab bar, so five items fit next to each other */
   .navItem {
     flex-direction: column;
     justify-content: center;
     gap: 4px;
-    padding: 8px 6px;
+    padding: 8px 2px;
     border-radius: var(--radius-row);
-    font-size: 14px;
+    font-size: 12px;
     text-align: center;
   }
 

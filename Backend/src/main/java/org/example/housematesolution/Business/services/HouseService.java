@@ -1,6 +1,7 @@
 package org.example.housematesolution.Business.services;
 
 import org.example.housematesolution.Business.domain.House;
+import org.example.housematesolution.Business.domain.JoinOrder;
 import org.example.housematesolution.Business.domain.User;
 import org.example.housematesolution.Business.exceptions.EmailAlreadyUsedException;
 import org.example.housematesolution.Business.exceptions.HouseNotFoundException;
@@ -81,10 +82,13 @@ public class HouseService {
                 .orElseThrow(InvalidLoginException::new);
     }
 
+    // In join order, so the frontend can preview who pays the extra cents of a split
     public List<User> getHousemates(UUID houseId) {
         if (!houseRepository.existsById(houseId)) {
             throw new HouseNotFoundException(houseId);
         }
-        return userRepository.findByHouseId(houseId);
+        return userRepository.findByHouseId(houseId).stream()
+                .sorted(JoinOrder.JOIN_ORDER)
+                .toList();
     }
 }

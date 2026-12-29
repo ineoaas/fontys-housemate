@@ -289,6 +289,129 @@ class HouseholdAccessIntegrationTests {
                 .andExpect(status().isNotFound());
     }
 
+    // ---------- Expenses ----------
+
+    private ResultActions postExpense(String houseId, String description, String paidById) throws Exception {
+        return postExpense(houseId, description, paidById, paidById);
+    }
+
+    private ResultActions postExpense(String houseId, String description, String paidById, String participantId)
+            throws Exception {
+        return mockMvc.perform(post("/houses/{houseId}/expenses", houseId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"description": "%s", "amountCents": 1850, "category": "GROCERIES", "paidById": "%s",
+                         "participantIds": ["%s"]}
+                        """.formatted(description, paidById, participantId)));
+    }
+
+    @Test
+    void getExpenses_otherHouseHasExpenses_returnsOnlyOwnExpenses() throws Exception {
+        postExpense(houseA, "Shop of A", annaOfA).andExpect(status().isCreated());
+        postExpense(houseB, "Shop of B", bobOfB).andExpect(status().isCreated());
+
+        mockMvc.perform(get("/houses/{houseId}/expenses", houseA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].description", containsInAnyOrder("Shop of A")))
+                .andExpect(content().string(not(containsString("@example.com"))))
+                .andExpect(content().string(not(containsString(joinCodeA))));
+    }
+
+    @Test
+    void getExpenses_unknownHouse_returns404() throws Exception {
+        mockMvc.perform(get("/houses/{houseId}/expenses", UUID.randomUUID()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void createExpense_payerOfOtherHouse_returns404AndSavesNothing() throws Exception {
+        postExpense(houseA, "Sneaky shop", bobOfB).andExpect(status().isNotFound());
+
+        mockMvc.perform(get("/houses/{houseId}/expenses", houseA))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    // A user of household B cannot be given a share of household A's expense
+    @Test
+    void createExpense_participantOfOtherHouse_returns404AndSavesNothing() throws Exception {
+        postExpense(houseA, "Sneaky shop", annaOfA, bobOfB).andExpect(status().isNotFound());
+
+        mockMvc.perform(get("/houses/{houseId}/expenses", houseA))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    private ResultActions postCustomExpense(String houseId, String paidById, String housemateId, long amountCents)
+            throws Exception {
+        return mockMvc.perform(post("/houses/{houseId}/expenses", houseId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"description": "Custom shop", "amountCents": 1850, "category": "GROCERIES", "paidById": "%s",
+                         "customShares": [{"housemateId": "%s", "amountCents": %d}]}
+                        """.formatted(paidById, housemateId, amountCents)));
+    }
+
+    // The whole flow through Postgres: typed amounts come back as the stored shares
+    @Test
+    void createExpense_customShares_areStoredAndListed() throws Exception {
+        postCustomExpense(houseA, annaOfA, annaOfA, 1850).andExpect(status().isCreated());
+
+        mockMvc.perform(get("/houses/{houseId}/expenses", houseA))
+                .andExpect(jsonPath("$[0].shares.length()").value(1))
+                .andExpect(jsonPath("$[0].shares[0].housemate.name").value("Anna"))
+                .andExpect(jsonPath("$[0].shares[0].amountCents").value(1850));
+    }
+
+    @Test
+    void createExpense_customShareForPersonOfOtherHouse_returns404AndSavesNothing() throws Exception {
+        postCustomExpense(houseA, annaOfA, bobOfB, 1850).andExpect(status().isNotFound());
+
+        mockMvc.perform(get("/houses/{houseId}/expenses", houseA))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void createExpense_customSharesDoNotAddUp_returns400AndSavesNothing() throws Exception {
+        postCustomExpense(houseA, annaOfA, annaOfA, 1700).andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/houses/{houseId}/expenses", houseA))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    // ---------- Balances ----------
+
+    // Returns the id of the new housemate
+    private String joinHouse(String joinCode, String name, String email) throws Exception {
+        String response = mockMvc.perform(post("/users").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"joinCode": "%s", "name": "%s", "email": "%s"}
+                        """.formatted(joinCode, name, email)))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.read(response, "$.id");
+    }
+
+    // The whole flow through Postgres; house B has a debt too, but only its own house sees it
+    @Test
+    void getBalances_bothHousesHaveDebts_returnsOnlyOwnDebts() throws Exception {
+        String arthurOfA = joinHouse(joinCodeA, "Arthur", "arthur@example.com");
+        String bellaOfB = joinHouse(joinCodeB, "Bella", "bella@example.com");
+        postExpense(houseA, "Shop of A", annaOfA, arthurOfA).andExpect(status().isCreated());
+        postExpense(houseB, "Shop of B", bobOfB, bellaOfB).andExpect(status().isCreated());
+
+        mockMvc.perform(get("/houses/{houseId}/balances", houseA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].from.name").value("Arthur"))
+                .andExpect(jsonPath("$[0].to.name").value("Anna"))
+                .andExpect(jsonPath("$[0].amountCents").value(1850))
+                .andExpect(content().string(not(containsString("@example.com"))));
+    }
+
+    @Test
+    void getBalances_unknownHouse_returns404() throws Exception {
+        mockMvc.perform(get("/houses/{houseId}/balances", UUID.randomUUID()))
+                .andExpect(status().isNotFound());
+    }
+
     // ---------- Sessions (log back in) ----------
 
     private ResultActions createSession(String email, String joinCode) throws Exception {

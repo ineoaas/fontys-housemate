@@ -1,0 +1,17 @@
+.total {
+  font-weight: 500;
+  font-size: clamp(36px, 5vw, 56px);
+}
+
+.moneyIn {
+  color: var(--color-money-in);
+}
+
+.moneyOut {
+  color: var(--color-money-out);
+}
+
+.words {
+  font-weight: 700;
+  font-size: 17px;
+}

@@ -26,7 +26,7 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
-    // Live chore updates (STOMP over WebSocket)
+    // Live chore and expense updates (STOMP over WebSocket)
     implementation 'org.springframework.boot:spring-boot-starter-websocket'
     compileOnly 'org.projectlombok:lombok'
     runtimeOnly 'org.postgresql:postgresql'
@@ -110,7 +110,8 @@ pitest {
     pitestVersion = '1.30.2'
     junit5PluginVersion = '1.2.3'
     targetClasses = ['org.example.housematesolution.Business.services.*',
-                     'org.example.housematesolution.Business.domain.rotation.*']
+                     'org.example.housematesolution.Business.domain.rotation.*',
+                     'org.example.housematesolution.Business.domain.expense.*']
     // Only the fast unit tests, so PIT doesn't need Docker
     targetTests = ['org.example.housematesolution.unit.*']
     mutationThreshold = 70

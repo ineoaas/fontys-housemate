@@ -1,6 +1,7 @@
 # Housemate Solution
 
-A web app for people who share a house. Create a house, invite housemates with a join code, and see who lives with you.
+A web app for people who share a house. Create a house, invite housemates with a join code, take turns on chores, and split
+expenses so everyone sees who owes who. Open pages reload by themselves when a housemate changes something.
 
 ## Tech stack
 
@@ -42,7 +43,7 @@ docker compose down            # stop (data is kept in the "db-data" volume)
 | Development | `docker compose up -d` in `Backend`, app on port 8080 | `housemate` volume, port 5432 |
 | Testing | `./gradlew integrationTest` | a new PostgreSQL per run (Testcontainers), thrown away afterwards |
 | Acceptance | the acceptance stack below, app on port 8081 | its own `housemate-acc` volume, port 5433 |
-| Production | not set up yet | — |
+| Production | not set up yet | none |
 
 The acceptance stack runs next to the dev stack, so the e2e tests never write into your dev data. From `Backend`:
 
