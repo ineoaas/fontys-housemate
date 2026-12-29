@@ -6,7 +6,8 @@ export function getExpenses(houseId) {
   return get(houseUrl(houseId, 'expenses'))
 }
 
-// expense: { description, amountCents, category, paidById, participantIds }
+// expense: { description, amountCents, category, paidById } plus how to split it:
+// participantIds for an even split, or customShares: [{ housemateId, amountCents }]
 export async function createExpense(houseId, expense) {
   return post(houseUrl(houseId, 'expenses'), expense)
 }

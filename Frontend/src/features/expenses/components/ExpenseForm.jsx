@@ -9,22 +9,41 @@ import { amountError, parseAmountToCents } from '../../../utils/money.js'
 import { housemateColor } from '../../../utils/personColor.js'
 import { CATEGORIES } from '../categories.js'
 import { createExpense } from '../services/expenseService.js'
+import { customRows, customSplitErrors } from '../customSplit.js'
+import CustomSplitFields from './CustomSplitFields.jsx'
+import EvenSplitLines from './EvenSplitLines.jsx'
 import SplitPreview from './SplitPreview.jsx'
 import styles from './ExpenseForm.module.css'
 
 // housemates must be in join order, because the split preview depends on it
 function ExpenseForm({ user, housemates, onSuccess }) {
-  const emptyForm = { description: '', amount: '', category: null, paidById: user.id, leftOutIds: [] }
+  const emptyForm = {
+    description: '',
+    amount: '',
+    category: null,
+    paidById: user.id,
+    leftOutIds: [],
+    customSplit: false,
+    // What the user typed per person, by id; the other fields show the even split
+    typedShares: {},
+  }
   const [form, setForm] = useState(emptyForm)
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
   // Remembers who is left out, so everyone takes part by default
   const participants = housemates.filter((housemate) => !form.leftOutIds.includes(housemate.id))
+  const amountCents = parseAmountToCents(form.amount)
+  const shareRows = customRows(amountCents, participants, form.typedShares)
 
-  // Changing a field also removes its error
+  // Changing a field also removes its error, and the split errors because they depend on several fields
   function change(field, value) {
     setForm({ ...form, [field]: value })
-    setErrors({ ...errors, [field]: undefined })
+    setErrors({ ...errors, [field]: undefined, shares: undefined })
+  }
+
+  function splitEvenlyAgain() {
+    setForm({ ...form, customSplit: false, typedShares: {} })
+    setErrors({ ...errors, shares: undefined })
   }
 
   function toggleParticipant(id) {
@@ -43,7 +62,16 @@ function ExpenseForm({ user, housemates, onSuccess }) {
     if (amountError(form.amount)) found.amount = amountError(form.amount)
     if (form.category === null) found.category = 'Pick a category.'
     if (participants.length === 0) found.leftOutIds = 'Pick at least one person to split with.'
+    const shareErrors = form.customSplit ? customSplitErrors(amountCents, shareRows, user.id) : null
+    if (shareErrors) found.shares = shareErrors
     return found
+  }
+
+  function chosenSplit() {
+    if (!form.customSplit) return { participantIds: participants.map((participant) => participant.id) }
+    return {
+      customShares: shareRows.map(({ person, text }) => ({ housemateId: person.id, amountCents: parseAmountToCents(text) })),
+    }
   }
 
   async function handleSubmit(event) {
@@ -57,10 +85,10 @@ function ExpenseForm({ user, housemates, onSuccess }) {
     try {
       const expense = await createExpense(user.houseId, {
         description: form.description,
-        amountCents: parseAmountToCents(form.amount),
+        amountCents,
         category: form.category,
         paidById: form.paidById,
-        participantIds: participants.map((participant) => participant.id),
+        ...chosenSplit(),
       })
       clear()
       onSuccess(expense)
@@ -118,11 +146,32 @@ function ExpenseForm({ user, housemates, onSuccess }) {
         {housemates.map((housemate) => personPill(housemate, form.paidById === housemate.id, () => change('paidById', housemate.id)))}
       </PillGroup>
 
+      <PillGroup label="How to split">
+        <PillButton selected={!form.customSplit} onClick={splitEvenlyAgain}>
+          Evenly
+        </PillButton>
+        <PillButton selected={form.customSplit} onClick={() => change('customSplit', true)}>
+          Custom amounts
+        </PillButton>
+      </PillGroup>
+
       <PillGroup label="Split between" error={errors.leftOutIds}>
         {housemates.map((housemate) => personPill(housemate, participants.includes(housemate), () => toggleParticipant(housemate.id)))}
       </PillGroup>
 
-      <SplitPreview amountCents={parseAmountToCents(form.amount)} participants={participants} currentUserId={user.id} />
+      <SplitPreview amountCents={amountCents} peopleCount={participants.length}>
+        {form.customSplit ? (
+          <CustomSplitFields
+            amountCents={amountCents}
+            rows={shareRows}
+            errors={errors.shares}
+            currentUserId={user.id}
+            onType={(id, text) => change('typedShares', { ...form.typedShares, [id]: text })}
+          />
+        ) : (
+          <EvenSplitLines amountCents={amountCents} participants={participants} currentUserId={user.id} />
+        )}
+      </SplitPreview>
 
       {errors.submit && (
         <p className="error" role="alert">

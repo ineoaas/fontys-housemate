@@ -239,6 +239,110 @@ describe('ExpenseForm', () => {
     expect(screen.queryByRole('group', { name: 'Split preview' })).not.toBeInTheDocument()
   })
 
+  // ---------- Custom amounts ----------
+
+  const shareField = (label) => screen.getByLabelText(label)
+
+  async function retype(person, label, text) {
+    await person.clear(shareField(label))
+    if (text) await person.type(shareField(label), text)
+  }
+
+  async function startCustomSplit(person) {
+    await fillIn(person)
+    await person.click(pill('How to split', 'Custom amounts'))
+  }
+
+  it('render_newForm_splitsEvenly', () => {
+    renderForm()
+
+    expect(pill('How to split', 'Evenly')).toHaveAttribute('aria-pressed', 'true')
+    expect(pill('How to split', 'Custom amounts')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('customAmounts_chosen_startsWithTheEvenSplitFilledIn', async () => {
+    const person = renderForm()
+
+    await startCustomSplit(person)
+
+    expect(shareField('Your share')).toHaveValue('6.17')
+    expect(shareField("Mia's share")).toHaveValue('6.17')
+    expect(shareField("Tom's share")).toHaveValue('6.16')
+    expect(screen.getByRole('status')).toHaveTextContent('Adds up to €18.50')
+  })
+
+  it.each([
+    ['too little', '4.67', '€1.50 left to divide'],
+    ['too much', '6,67', '€0.50 too much'],
+    ['nothing', '', '€6.17 left to divide'],
+  ])('customAmounts_type %s_showsWhatIsLeft', async (_, text, expected) => {
+    const person = renderForm()
+    await startCustomSplit(person)
+
+    await retype(person, 'Your share', text)
+
+    expect(screen.getByRole('status')).toHaveTextContent(expected)
+  })
+
+  it('submit_customAmountsAddUp_sendsCentsPerPersonAndNoParticipantIds', async () => {
+    const sent = fakeExpenseBackend()
+    const person = renderForm()
+    await startCustomSplit(person)
+
+    await person.click(pill('Split between', 'Tom'))
+    await retype(person, 'Your share', '15')
+    await retype(person, "Mia's share", '3,50')
+    await submit(person)
+
+    await vi.waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0].body).toEqual({
+      description: 'Weekly shop',
+      amountCents: 1850,
+      category: 'GROCERIES',
+      paidById: 'u1',
+      customShares: [
+        { housemateId: 'u1', amountCents: 1500 },
+        { housemateId: 'u2', amountCents: 350 },
+      ],
+    })
+  })
+
+  it('submit_customAmountsDoNotAddUp_showsHowToFixItAndSendsNothing', async () => {
+    const sent = fakeExpenseBackend()
+    const person = renderForm()
+    await startCustomSplit(person)
+
+    await retype(person, 'Your share', '4.67')
+    await submit(person)
+
+    expect(screen.getByRole('alert')).toHaveTextContent('! Divide the €1.50 that is left, so the shares add up to €18.50.')
+    expect(sent).toEqual([])
+  })
+
+  it('submit_customAmountEmpty_marksThatFieldAndSendsNothing', async () => {
+    const sent = fakeExpenseBackend()
+    const person = renderForm()
+    await startCustomSplit(person)
+
+    await retype(person, "Mia's share", '')
+    await submit(person)
+
+    expect(shareField("Mia's share")).toBeInvalid()
+    expect(screen.getByRole('alert')).toHaveTextContent('! Type at least 0.01, or leave Mia out of the split.')
+    expect(sent).toEqual([])
+  })
+
+  it('evenly_chosenAgain_forgetsTheTypedAmounts', async () => {
+    const person = renderForm()
+    await startCustomSplit(person)
+    await retype(person, 'Your share', '1')
+
+    await person.click(pill('How to split', 'Evenly'))
+    await person.click(pill('How to split', 'Custom amounts'))
+
+    expect(shareField('Your share')).toHaveValue('6.17')
+  })
+
   it('clearForm_filledIn_resetsEveryFieldAndError', async () => {
     const person = renderForm()
     await fillIn(person, { description: '' })
